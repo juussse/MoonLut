@@ -88,13 +88,13 @@ export function randomLook() {
   };
 }
 
-// Devuelve el índice de la losa (0..n-1) bajo la posición x,z.
+// Devuelve el índice de la zona (0..n-1) bajo la posición x,z (H = medio lado de la plataforma).
 // 2 opciones: mitad izquierda / derecha. 3: tres franjas. 4: cuadrícula 2x2.
-export function tileAt(x, z, n) {
+export function tileAt(x, z, n, H = ARENA_HALF) {
   if (n === 2) return x < 0 ? 0 : 1;
   if (n === 3) {
-    const w = (ARENA_HALF * 2) / 3;
-    const i = Math.floor((x + ARENA_HALF) / w);
+    const w = (H * 2) / 3;
+    const i = Math.floor((x + H) / w);
     return Math.max(0, Math.min(2, i));
   }
   const col = x < 0 ? 0 : 1;
@@ -103,8 +103,7 @@ export function tileAt(x, z, n) {
 }
 
 // Rectángulo de cada losa: { x0, x1, z0, z1 }
-export function tileRects(n) {
-  const H = ARENA_HALF;
+export function tileRects(n, H = ARENA_HALF) {
   if (n === 2) return [{ x0: -H, x1: 0, z0: -H, z1: H }, { x0: 0, x1: H, z0: -H, z1: H }];
   if (n === 3) {
     const w = (2 * H) / 3;
@@ -191,4 +190,36 @@ export function laneAt(x, n) {
 export const GAMES = [
   { id: 'piso', label: 'Piso que se cae' },
   { id: 'muro', label: 'Muro que avanza' },
+  { id: 'cuadro', label: 'Cuadro apretado' },
+  { id: 'lava', label: 'Piso de lava' },
 ];
+export const GAME_IDS = GAMES.map((g) => g.id);
+export const gameLabel = (id) => (GAMES.find((g) => g.id === id) || GAMES[0]).label;
+
+// ---------- Juego 3: Cuadro apretado ----------
+// Un solo cuadrado, a propósito más chico de lo que el grupo necesita, con paredes que estorban.
+export const CUADRO_WALL = { thick: 0.32, height: 1.7 };
+export function cuadroHalf(players) {
+  return Math.round(Math.max(2.6, Math.min(8, 1.2 + Math.sqrt(Math.max(1, players)) * 0.75)) * 10) / 10;
+}
+
+// ---------- Juego 4: Piso de lava ----------
+// Isla de salida al centro, piedras para saltar y repisas flotantes (una o más por respuesta).
+export const LAVA = { half: 9.5, level: -1.4 };
+export function lavaLayout(n) {
+  // [x, z, medio ancho, medio fondo]; los huecos (~1 unidad) se cruzan saltando
+  const S = (x, z, h = 0.55) => ({ x, z, hw: h, hd: h, kind: 'stone', q: -1 });
+  const L = (x, z, hw, hd, q) => ({ x, z, hw, hd, kind: 'ledge', q });
+  const start = { x: 0, z: 0, hw: 2, hd: 2, kind: 'start', q: -1 };
+  if (n === 2) return [start, S(-3.65, 0, 0.65), L(-7.2, 0, 1.9, 2.6, 0), S(3.65, 0, 0.65), L(7.2, 0, 1.9, 2.6, 1)];
+  if (n === 3) return [start, S(-3.55, -2.4), L(-7, -4.4, 1.8, 1.8, 0), S(3.55, -2.4), L(7, -4.4, 1.8, 1.8, 1), S(0, 3.55, 0.6), L(0, 7, 1.9, 1.9, 2)];
+  return [start, S(-3.4, -3.4), L(-6.6, -6.6, 1.8, 1.8, 0), S(3.4, -3.4), L(6.6, -6.6, 1.8, 1.8, 1), S(-3.4, 3.4), L(-6.6, 6.6, 1.8, 1.8, 2), S(3.4, 3.4), L(6.6, 6.6, 1.8, 1.8, 3)];
+}
+export function platformAt(x, z, layout, skip) {
+  for (let i = 0; i < layout.length; i++) {
+    if (skip && skip.has(i)) continue;
+    const p = layout[i];
+    if (Math.abs(x - p.x) <= p.hw && Math.abs(z - p.z) <= p.hd) return i;
+  }
+  return -1;
+}

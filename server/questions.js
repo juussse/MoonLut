@@ -1,6 +1,6 @@
 import {
   MAX_QUESTIONS, MAX_QUESTION_LEN, MAX_OPTION_LEN, MAX_EXPLANATION_LEN,
-  MIN_QUESTION_SECONDS, MAX_QUESTION_SECONDS,
+  MIN_QUESTION_SECONDS, MAX_QUESTION_SECONDS, GAME_IDS,
 } from '../shared/constants.js';
 
 const str = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -18,7 +18,7 @@ export function validateQuestions(input) {
     if (!text || options.length < 2 || correct < 0 || correct >= options.length) continue;
     let time = Number(q.time);
     time = Number.isFinite(time) && time > 0 ? Math.round(Math.min(MAX_QUESTION_SECONDS, Math.max(MIN_QUESTION_SECONDS, time))) : 0;
-    const game = q.game === 'muro' || q.game === 'piso' ? q.game : '';
+    const game = GAME_IDS.includes(q.game) ? q.game : '';
     out.push({ text, options, correct, time, explanation: str(q.explanation, MAX_EXPLANATION_LEN), game });
   }
   if (!out.length) return { questions: [], error: 'No se encontró ninguna pregunta válida.' };

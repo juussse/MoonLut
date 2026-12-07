@@ -2,7 +2,7 @@ import { Net } from './net.js';
 import { GameView } from './view.js';
 import { readQuestionFile } from './excel.js';
 import { $, $$, el, toast, sound, confetti, MOON_LOGO, ICONS } from './ui.js';
-import { TILE_STYLES, CLOTH_COLORS } from '/shared/constants.js';
+import { TILE_STYLES, CLOTH_COLORS, gameLabel } from '/shared/constants.js';
 
 $$('[data-logo]').forEach((e) => { e.innerHTML = MOON_LOGO; });
 $('#copy').innerHTML = ICONS.copy;
@@ -60,7 +60,7 @@ function setQuestions(questions, warnings) {
       el('td', {}, q.text),
       el('td', {}, q.options.map((o, k) => el('div', { class: k === q.correct ? 'ok' : 'opt' }, `${TILE_STYLES[k].letter}  ${o}`))),
       el('td', {}, q.time || '—'),
-      el('td', {}, q.game === 'muro' ? 'Muro' : q.game === 'piso' ? 'Piso' : '—'),
+      el('td', {}, q.game ? gameLabel(q.game) : '—'),
     ))),
   );
   $('#create').disabled = !questions.length;
@@ -218,7 +218,7 @@ function renderLive(r) {
   const info = $('#qinfo');
   const full = r.qIndex >= 0 ? r.questions?.[r.qIndex] : null;
   if (full && ['question', 'reveal', 'results'].includes(r.phase)) {
-    $('#qinfo-title').textContent = `Pregunta ${r.qIndex + 1} / ${r.qTotal} · ${r.arena === 'muro' ? 'Muro' : 'Piso'}`;
+    $('#qinfo-title').textContent = `Pregunta ${r.qIndex + 1} / ${r.qTotal} · ${gameLabel(r.arena)}`;
     const counts = r.phase === 'question' ? r.live || [] : r.reveal?.counts || [];
     const total = Math.max(1, counts.reduce((a, b) => a + b, 0));
     info.className = '';
@@ -234,7 +234,7 @@ function renderLive(r) {
     );
   } else if (r.phase === 'waiting' && r.questions?.[r.qIndex + 1]) {
     const nq = r.questions[r.qIndex + 1];
-    $('#qinfo-title').textContent = `Sigue ${r.qIndex + 2} / ${r.qTotal} · ${(nq.game || r.settings.game) === 'muro' ? 'Muro' : 'Piso'}`;
+    $('#qinfo-title').textContent = `Sigue ${r.qIndex + 2} / ${r.qTotal} · ${gameLabel(nq.game || r.settings.game)}`;
     info.className = '';
     info.replaceChildren(el('p', { class: 'qinfo-text' }, nq.text), el('div', { class: 'live' }, nq.options.map((o, i) => el('div', { class: i === nq.correct ? 'live-row ok' : 'empty' }, `${TILE_STYLES[i].letter}  ${o}`))));
   }

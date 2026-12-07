@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Avatar } from './avatar.js';
 import { World } from './world.js';
 import { Fx } from './fx.js';
-import { ARENA_HALF, PLAYER_RADIUS, MOVE_SPEED, MURO } from '/shared/constants.js';
+import { ARENA_HALF, PLAYER_RADIUS, MOVE_SPEED, MURO, LAVA, CUADRO_WALL } from '/shared/constants.js';
 
 const INTERP_DELAY = 140; // ms: se dibuja un poco en el pasado para que todo se vea suave
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -28,6 +28,7 @@ export class GameView {
     this.camera.lookAt(0, 0, 0);
     this.world = new World(this.scene, { lowPower: this.low });
     this.fx = new Fx(this.scene, this.low ? 160 : 320);
+    this.world.onBubble = (x, y, z, big) => this.fx.burst(x, y, z, { count: big ? 14 : (this.low ? 2 : 4), color: ['#ffd84d', '#ff8a2a', '#ff5a1f'], speed: big ? 2.5 : 0.8, up: big ? 5 : 2.5, size: big ? 0.2 : 0.12, life: 0.8 });
     this.world.onTileFall = (x, z, cracked) => this.fx.burst(x, -0.2, z, { count: this.low ? 3 : 6, color: cracked ? ['#d9d4ee', '#1d1838'] : ['#ffffff', '#cfc9f5'], speed: 1.5, up: 2, size: 0.22, life: 0.9 });
     this.avatars = new Map(); // id → { av, buf: [], wasAir }
     this.players = new Map();
@@ -87,14 +88,14 @@ export class GameView {
     this.world.setObstacles(!!room.settings.obstacles);
     const q = room.question;
     if (q && ['question', 'reveal'].includes(room.phase)) {
-      this.world.setQuestion(q.options.length, q.options, q.cracked || []);
+      this.world.setQuestion(q.options.length, q.options, q.cracked || [], room.cuadro);
       if (room.phase === 'reveal' && room.reveal) {
-        const at = room.reveal.at - this.net.offset + (this.game === 'piso' ? 1000 : 0);
+        const at = room.reveal.at - this.net.offset + (this.game === 'muro' ? 0 : 1000);
         this.world.revealAnswer(room.reveal.correct, room.reveal.holes, at);
         if (prevPhase !== 'reveal') this.celebrate(room.reveal);
       }
     } else {
-      this.world.setQuestion(q && room.phase === 'results' ? q.options.length : 4, null, []);
+      this.world.setQuestion(q && room.phase === 'results' ? q.options.length : 4, null, [], room.cuadro);
     }
   }
 
@@ -158,6 +159,10 @@ export class GameView {
       if (ev.b === me) this.shake(0.4);
     } else if (ev.k === 'fall' && ev.b === me) {
       this.shake(0.3);
+    } else if (ev.k === 'burn') {
+      const p = this.posOf(ev.b);
+      if (p) this.fx.burst(p.x, LAVA.level + 0.2, p.z, { count: 16, color: ['#ffd84d', '#ff5a1f', '#2b2363'], speed: 2.5, up: 5, size: 0.16, life: 0.8 });
+      if (ev.b === me) this.shake(0.45);
     }
     this.onEvent?.(ev);
   }
@@ -194,6 +199,8 @@ export class GameView {
   }
 
   bounds() {
+    if (this.game === 'cuadro') { const l = (this.room?.cuadro?.half || 4) - PLAYER_RADIUS; return { x0: -l, x1: l, z0: -l, z1: l }; }
+    if (this.game === 'lava') { const l = LAVA.half - PLAYER_RADIUS; return { x0: -l, x1: l, z0: -l, z1: l }; }
     if (this.game === 'muro') return { x0: -MURO.halfW + PLAYER_RADIUS, x1: MURO.halfW - PLAYER_RADIUS, z0: MURO.zFront + PLAYER_RADIUS, z1: MURO.zBack + 3 };
     const l = ARENA_HALF - PLAYER_RADIUS;
     return { x0: -l, x1: l, z0: -l, z1: l };
@@ -225,6 +232,14 @@ export class GameView {
     }
     const b = this.bounds();
     P.x = clamp(P.x, b.x0, b.x1); P.z = clamp(P.z, b.z0, b.z1);
+    // paredes del cuadro
+    if (this.game === 'cuadro' && (this.myY || 0) < CUADRO_WALL.height) {
+      for (const w of this.room?.cuadro?.walls || []) {
+        const cx = clamp(P.x, w.x - w.hw, w.x + w.hw), cz = clamp(P.z, w.z - w.hd, w.z + w.hd);
+        const dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz);
+        if (d < PLAYER_RADIUS && d > 1e-4) { P.x = cx + (dx / d) * PLAYER_RADIUS; P.z = cz + (dz / d) * PLAYER_RADIUS; }
+      }
+    }
     const now = Date.now();
     P.hist.push({ t: now, x: P.x, z: P.z });
     while (P.hist.length && now - P.hist[0].t > 1500) P.hist.shift();
@@ -324,6 +339,10 @@ export class GameView {
       this.orbit += dt * 0.12;
       look.set(0, 0, 0);
       desired.set(Math.sin(this.orbit) * 24, 14, Math.cos(this.orbit) * 24);
+    } else if (me && this.game === 'cuadro') {
+      const H = this.room?.cuadro?.half || 4;
+      look.set(me.x * 0.35, 0.4, me.z * 0.35 + 0.3);
+      desired.set(look.x, portrait ? 10 + H * 2.6 : 7 + H * 1.5, look.z + (portrait ? 7 + H * 1.8 : 6 + H * 1.4));
     } else if (me) {
       if (muro) {
         look.set(me.x * 0.35, 0.8, me.z - 4);
@@ -333,6 +352,10 @@ export class GameView {
         look.set(me.x * f, 0.5, me.z * f + (portrait ? 1.2 : 0.4));
         desired.set(look.x, portrait ? 29 : 15, look.z + (portrait ? 18 : 15));
       }
+    } else if (this.game === 'cuadro') {
+      const H = this.room?.cuadro?.half || 4;
+      look.set(0, 0, 0.3);
+      desired.set(0, portrait ? 12 + H * 2.8 : 8 + H * 1.9, portrait ? 8 + H * 2 : 7 + H * 1.8);
     } else if (muro) {
       look.set(0, 0.5, -1);
       desired.set(0, portrait ? 32 : 19, portrait ? 24 : 18);

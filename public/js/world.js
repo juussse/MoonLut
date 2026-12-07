@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   ARENA_HALF, TILE_STYLES, tileRects, subTiles, SWEEPER, POSTS, BUMPERS, MURO, doorCenters,
+  CUADRO_WALL, LAVA, lavaLayout,
 } from '/shared/constants.js';
 
 const TILE_DEPTH = 0.6;
@@ -135,9 +136,14 @@ export class World {
     this.buildEnvironment();
     this.piso = new THREE.Group();
     this.muro = new THREE.Group();
-    scene.add(this.piso, this.muro);
+    this.cuadroG = new THREE.Group();
+    this.lavaG = new THREE.Group();
+    scene.add(this.piso, this.muro, this.cuadroG, this.lavaG);
+    this.cTiles = [];
+    this.plats = [];
     this.buildPiso();
     this.buildMuro();
+    this.buildLavaBase();
     this.setGame('piso');
     this.setQuestion(4, null, []);
   }
@@ -514,19 +520,200 @@ export class World {
     this.game = game;
     this.piso.visible = game === 'piso';
     this.muro.visible = game === 'muro';
-    this.ground = game === 'muro' ? this.groundMuro : this.groundPiso;
+    this.cuadroG.visible = game === 'cuadro';
+    this.lavaG.visible = game === 'lava';
+    this.ground = { muro: this.groundMuro, lava: this.groundLava }[game] || this.groundPiso;
     this.key = null;
   }
 
   setObstacles(on) { this.obstacles.visible = on; }
 
-  setQuestion(n, options, cracked) {
-    const key = `${this.game}|${n}|${options ? options.join('¦') : ''}|${(cracked || []).join(',')}`;
+  setQuestion(n, options, cracked, layout) {
+    const key = `${this.game}|${n}|${options ? options.join('¦') : ''}|${(cracked || []).join(',')}|${layout ? JSON.stringify(layout) : ''}`;
     if (this.key === key) return;
     this.key = key;
     this.reveal = null;
     if (this.game === 'piso') this.buildTiles(n, options, cracked);
+    else if (this.game === 'cuadro') this.buildCuadro(n, options, layout || { half: 4, walls: [] });
+    else if (this.game === 'lava') this.buildLava(n, options);
     else this.buildWall(n, options);
+  }
+
+  // ================= juego 3: cuadro apretado =================
+  buildCuadro(n, options, layout) {
+    const g = this.cuadroG;
+    g.traverse((o) => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
+    g.clear();
+    this.cTiles = [];
+    const H = layout.half;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2 * H + 0.5, 1.4, 2 * H + 0.5), lam('#3d3080', { flatShading: true }));
+    base.position.y = -TILE_DEPTH - 0.7;
+    const under = new THREE.Mesh(new THREE.ConeGeometry(H * 1.1, 3.2, 4), lam('#2b2363', { flatShading: true }));
+    under.rotation.set(Math.PI, Math.PI / 4, 0);
+    under.position.y = -TILE_DEPTH - 3;
+    g.add(base, under);
+    const railMat = lam('#2b2363');
+    const trim = new THREE.MeshBasicMaterial({ color: '#ffd84d' });
+    for (const [x, z, w, d] of [[0, -H - 0.13, 2 * H + 0.5, 0.25], [0, H + 0.13, 2 * H + 0.5, 0.25], [-H - 0.13, 0, 0.25, 2 * H], [H + 0.13, 0, 0.25, 2 * H]]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), railMat);
+      rail.position.set(x, 0.25, z);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), trim);
+      top.position.set(x, 0.53, z);
+      g.add(rail, top);
+    }
+    // zonas divididas en losas pequeñas (solo para que se vea con detalle)
+    const rects = tileRects(n, H);
+    const sideMats = TILE_STYLES.map((st) => lam(new THREE.Color(st.color).multiplyScalar(0.62)));
+    rects.forEach((r, q) => {
+      const w = r.x1 - r.x0, d = r.z1 - r.z0;
+      const cols = Math.max(1, Math.round(w / 1.15)), rows = Math.max(1, Math.round(d / 1.15));
+      const zt = options ? zoneTexture(TILE_STYLES[q], w, d) : null;
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        let top;
+        if (zt) {
+          const t = zt.clone(); t.needsUpdate = true;
+          t.repeat.set(1 / cols, 1 / rows); t.offset.set(i / cols, 1 - (j + 1) / rows);
+          top = new THREE.MeshLambertMaterial({ map: t });
+        } else top = new THREE.MeshLambertMaterial({ map: neutralTex, color: (i + j) % 2 ? '#ffffff' : '#eeeaff' });
+        const side = zt ? sideMats[q] : lam('#7d71c4');
+        const cw = w / cols - 0.05, cd = d / rows - 0.05;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(cw, TILE_DEPTH, cd), [side, side, top, side, side, side]);
+        const cx = r.x0 + (i + 0.5) * (w / cols), cz = r.z0 + (j + 0.5) * (d / rows);
+        mesh.position.set(cx, -TILE_DEPTH / 2, cz);
+        g.add(mesh);
+        this.cTiles.push({ mesh, top, cx, cz, q, y: -TILE_DEPTH / 2, vy: 0, fall: 0, k: this.cTiles.length });
+      }
+      if (options && options[q]) {
+        const sign = makeSign(options[q], TILE_STYLES[q], 3.6);
+        sign.position.set((r.x0 + r.x1) / 2, 3.2, (r.z0 + r.z1) / 2);
+        g.add(sign);
+      }
+    });
+    // paredes que estorban
+    const wallMat = lam('#2b2363', { flatShading: true });
+    for (const w of layout.walls) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w.hw * 2, CUADRO_WALL.height, w.hd * 2), wallMat);
+      wall.position.set(w.x, CUADRO_WALL.height / 2, w.z);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w.hw * 2 + 0.04, 0.08, w.hd * 2 + 0.04), trim);
+      cap.position.set(w.x, CUADRO_WALL.height, w.z);
+      g.add(wall, cap);
+    }
+    this.groundCuadro = new THREE.Mesh(new THREE.PlaneGeometry(2 * H, 2 * H), new THREE.MeshBasicMaterial({ visible: false }));
+    this.groundCuadro.rotation.x = -Math.PI / 2;
+    g.add(this.groundCuadro);
+    this.ground = this.groundCuadro;
+  }
+
+  updateCuadro(dt, now) {
+    const R = this.reveal;
+    const since = R ? now - R.at : -Infinity;
+    for (const tl of this.cTiles) {
+      if (R && R.holes.has(tl.q)) {
+        if (since < 0) {
+          const s = Math.min(1, (since + 1000) / 1000) * 0.08;
+          tl.mesh.position.set(tl.cx + (Math.random() - 0.5) * s, tl.y, tl.cz + (Math.random() - 0.5) * s);
+        } else if (since > (tl.k % 9) * 30) {
+          if (!tl.fall) { tl.fall = 1; tl.vy = 1.2; tl.spin = (Math.random() - 0.5) * 2; if (tl.k % 2 === 0) this.onTileFall?.(tl.cx, tl.cz, false); }
+          tl.vy -= 26 * dt; tl.y += tl.vy * dt;
+          tl.mesh.position.set(tl.cx, tl.y, tl.cz);
+          tl.mesh.rotation.x += dt * tl.spin;
+        }
+      } else if (R && since > 0) { tl.top.emissive.setRGB(1, 1, 1); tl.top.emissiveIntensity = 0.16 + Math.sin(this.t * 6) * 0.1; }
+    }
+  }
+
+  // ================= juego 4: piso de lava =================
+  buildLavaBase() {
+    const g = this.lavaG;
+    this.lavaTex = canvasTex(256, 256, (c, W, H) => {
+      const gr = c.createLinearGradient(0, 0, W, H);
+      gr.addColorStop(0, '#ff5a1f'); gr.addColorStop(0.5, '#ff8a2a'); gr.addColorStop(1, '#e8301c');
+      c.fillStyle = gr; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 70; i++) {
+        c.fillStyle = Math.random() < 0.5 ? 'rgba(255,216,77,0.55)' : 'rgba(150,20,10,0.45)';
+        const x = Math.random() * W, y = Math.random() * H, r = 6 + Math.random() * 22;
+        c.beginPath(); c.ellipse(x, y, r, r * 0.6, Math.random() * 3, 0, Math.PI * 2); c.fill();
+      }
+    });
+    this.lavaTex.wrapS = this.lavaTex.wrapT = THREE.RepeatWrapping;
+    this.lavaTex.repeat.set(5, 5);
+    const lava = new THREE.Mesh(new THREE.PlaneGeometry(LAVA.half * 2 + 10, LAVA.half * 2 + 10), new THREE.MeshBasicMaterial({ map: this.lavaTex }));
+    lava.rotation.x = -Math.PI / 2;
+    lava.position.y = LAVA.level;
+    g.add(lava);
+    const H = LAVA.half + 0.3;
+    const rock = lam('#3a2a4a', { flatShading: true });
+    for (const [x, z, w, d] of [[0, -H - 0.6, 2 * H + 2.4, 1.2], [0, H + 0.6, 2 * H + 2.4, 1.2], [-H - 0.6, 0, 1.2, 2 * H], [H + 0.6, 0, 1.2, 2 * H]]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 1.8, d), rock);
+      wall.position.set(x, LAVA.level + 0.5, z);
+      g.add(wall);
+    }
+    const glowL = new THREE.PointLight('#ff6a2a', 30, 30, 1.5);
+    glowL.position.set(0, -0.5, 0);
+    g.add(glowL);
+    this.platG = new THREE.Group();
+    g.add(this.platG);
+    this.groundLava = new THREE.Mesh(new THREE.PlaneGeometry(LAVA.half * 2, LAVA.half * 2), new THREE.MeshBasicMaterial({ visible: false }));
+    this.groundLava.rotation.x = -Math.PI / 2;
+    g.add(this.groundLava);
+  }
+
+  buildLava(n, options) {
+    const g = this.platG;
+    g.traverse((o) => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
+    g.clear();
+    this.plats = [];
+    const rockMat = lam('#4a3a5e', { flatShading: true });
+    lavaLayout(n).forEach((p, i) => {
+      const grp = new THREE.Group();
+      const colH = 3;
+      const col = new THREE.Mesh(new THREE.BoxGeometry(p.hw * 2 * 0.92, colH, p.hd * 2 * 0.92), rockMat);
+      col.position.y = -TILE_DEPTH - colH / 2 + 0.1;
+      let top;
+      if (p.kind === 'ledge' && options) {
+        const st = TILE_STYLES[p.q];
+        top = new THREE.MeshLambertMaterial({ map: zoneTexture(st, p.hw * 2, p.hd * 2) });
+        const side = lam(new THREE.Color(st.color).multiplyScalar(0.62));
+        grp.add(new THREE.Mesh(new THREE.BoxGeometry(p.hw * 2, TILE_DEPTH, p.hd * 2), [side, side, top, side, side, side]));
+        if (options[p.q]) {
+          const sign = makeSign(options[p.q], st, 3.4);
+          sign.position.y = 3;
+          grp.add(sign);
+        }
+      } else {
+        top = new THREE.MeshLambertMaterial({ map: neutralTex, color: p.kind === 'stone' ? '#b9b3d6' : '#ffffff' });
+        const side = lam(p.kind === 'stone' ? '#6f6a8a' : '#7d71c4');
+        grp.add(new THREE.Mesh(new THREE.BoxGeometry(p.hw * 2, TILE_DEPTH, p.hd * 2), [side, side, top, side, side, side]));
+      }
+      grp.children[0].position.y = -TILE_DEPTH / 2;
+      grp.add(col);
+      grp.position.set(p.x, 0, p.z);
+      g.add(grp);
+      this.plats.push({ grp, top, i, y: 0, ph: Math.random() * 6 });
+    });
+  }
+
+  updateLava(dt, now) {
+    this.lavaTex.offset.x += dt * 0.02;
+    this.lavaTex.offset.y += dt * 0.012;
+    if (Math.random() < dt * 3) {
+      const x = (Math.random() * 2 - 1) * LAVA.half, z = (Math.random() * 2 - 1) * LAVA.half;
+      this.onBubble?.(x, LAVA.level + 0.05, z);
+    }
+    const R = this.reveal;
+    const since = R ? now - R.at : -Infinity;
+    for (const pl of this.plats) {
+      if (R && R.holes.has(pl.i) && since > 0) {
+        pl.y = Math.max(-6, pl.y - dt * (1.5 + since / 800));
+        if (!pl.sank && pl.y < LAVA.level + 0.4) { pl.sank = true; this.onBubble?.(pl.grp.position.x, LAVA.level + 0.1, pl.grp.position.z, true); }
+      } else if (R && R.holes.has(pl.i) && since > -1000) {
+        pl.grp.position.x += (Math.random() - 0.5) * 0.04 * Math.min(1, (since + 1000) / 1000);
+      }
+      pl.grp.position.y = pl.y + Math.sin(this.t * 1.3 + pl.ph) * 0.03;
+      if (R && !R.holes.has(pl.i) && since > 0) { pl.top.emissive.setRGB(1, 1, 1); pl.top.emissiveIntensity = 0.16 + Math.sin(this.t * 6) * 0.1; }
+    }
+    // las plataformas regresan a su lugar al temblar
+    for (const pl of this.plats) { const L = lavaLayout(this.plats.length === 5 ? 2 : this.plats.length === 7 ? 3 : 4)[pl.i]; if (L) pl.grp.position.x += (L.x - pl.grp.position.x) * 0.3; }
   }
 
   // revela la respuesta (at = hora local en que empiezan a caer / cerrarse)
@@ -575,6 +762,8 @@ export class World {
     }
 
     if (this.game === 'piso') this.updateTiles(dt, now);
+    else if (this.game === 'cuadro') this.updateCuadro(dt, now);
+    else if (this.game === 'lava') this.updateLava(dt, now);
     else this.updateWall(now);
   }
 

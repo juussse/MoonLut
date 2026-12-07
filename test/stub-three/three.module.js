@@ -75,3 +75,4 @@ export class InstancedMesh extends Obj {
   setColorAt() {} setMatrixAt() {}
 }
 export class TorusGeometry extends BufferGeometry {}
+export class PointLight extends Obj {}

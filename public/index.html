@@ -17,7 +17,10 @@
 
   <header class="topbar">
     <div class="brand"><span class="logo" data-logo></span><span>MoonLut</span></div>
-    <button id="mute" class="btn btn-icon" aria-label="Sonido"></button>
+    <div class="row">
+      <button id="joy-toggle" class="btn btn-icon" aria-label="Joystick" title="Joystick"></button>
+      <button id="mute" class="btn btn-icon" aria-label="Sonido"></button>
+    </div>
   </header>
 
   <section id="screen-join" class="screen">
@@ -30,7 +33,11 @@
   </section>
 
   <section id="screen-custom" class="screen hidden">
-    <div class="stagebox"><canvas id="preview" aria-label="Tu personaje"></canvas></div>
+    <div class="stagebox">
+      <canvas id="preview" aria-label="Tu personaje"></canvas>
+      <div class="keys keys-preview"><div class="key">&larr; &uarr; &darr; &rarr;</div><div class="key">Espacio</div></div>
+      <div class="joystick joy-preview"><div class="knob"></div></div>
+    </div>
     <aside class="sidebar">
       <div class="row">
         <input id="name" class="name-input" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Apodo">
@@ -69,7 +76,7 @@
     <div id="flash-host"></div>
 
     <div class="keys">
-      <div class="key">WASD<small>Mover</small></div>
+      <div class="key">&larr; &uarr; &darr; &rarr;<small>Mover</small></div>
       <div class="key on" data-act="jump">Espacio<small>Saltar</small></div>
       <div class="key on" data-act="push">E<small>Empujar</small></div>
     </div>

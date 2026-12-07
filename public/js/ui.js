@@ -107,4 +107,6 @@ export const ICONS = {
   close: svg('<path d="M5 5l14 14M19 5L5 19"/>'),
   expand: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   copy: svg('<path d="M8 8h12v12H8z"/><path d="M4 16V4h12"/>'),
+  joystick: svg('<path d="M12 3l4 4-4 4-4-4z"/><path d="M12 11v6"/><path d="M5 21h14l-2-4H7z"/>'),
+  keyboard: svg('<path d="M3 7h18v10H3z"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14h8"/>'),
 };

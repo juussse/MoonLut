@@ -4,6 +4,7 @@ import {
   ARENA_HALF, PLAYER_RADIUS, MOVE_SPEED, JUMP_SPEED, GRAVITY, PUSH_RANGE, PUSH_STRENGTH, PUSH_COOLDOWN_MS,
   KNOCK_FRICTION, REVEAL_MS, RESULTS_MS, AUTO_NEXT_MS, SKIN_COLORS, CLOTH_COLORS, HATS, BACKS, FACES, EMOTES,
   randomLook, tileAt, subTiles, subIndexAt, SWEEPER, POSTS, BUMPERS, BUMPER_FORCE, MURO, doorCenters, laneAt,
+  GAME_IDS, cuadroHalf, CUADRO_WALL, LAVA, lavaLayout, platformAt,
 } from '../shared/constants.js';
 import { cleanName, randomName } from './names.js';
 import { validateQuestions } from './questions.js';
@@ -27,7 +28,7 @@ export class Room {
       push: settings?.push !== false,
       autoNext: !!settings?.autoNext,
       obstacles: settings?.obstacles !== false,
-      game: settings?.game === 'muro' ? 'muro' : 'piso',
+      game: GAME_IDS.includes(settings?.game) ? settings.game : 'piso',
       defaultTime: clamp(Math.round(Number(settings?.defaultTime) || DEFAULT_QUESTION_SECONDS), MIN_QUESTION_SECONDS, MAX_QUESTION_SECONDS),
     };
     this.players = new Map();
@@ -49,6 +50,7 @@ export class Room {
     this.wallZ = MURO.startZ;
     this.cracked = [];
     this.arena = this.settings.game; // escenario actual (puede cambiar en cada pregunta)
+    this.cuadro = { half: 3, walls: [] };
   }
 
   // ---------- utilidades de envío ----------
@@ -128,6 +130,18 @@ export class Room {
   }
 
   spawn(p, i, n) {
+    if (this.arena === 'cuadro' || this.arena === 'lava') {
+      const H = this.arena === 'cuadro' ? this.cuadro.half - 0.6 : 1.5;
+      const cols = Math.max(1, Math.ceil(Math.sqrt(n)));
+      const step = cols > 1 ? (2 * H) / (cols - 1) : 0;
+      p.x = -H + (i % cols) * step + (Math.random() - 0.5) * 0.1;
+      p.z = -H + Math.floor(i / cols) * step + (Math.random() - 0.5) * 0.1;
+      if (cols === 1) { p.x = 0; p.z = 0; }
+      p.y = 2.5; p.vy = 0; p.kx = 0; p.kz = 0;
+      p.falling = false; p.fallAt = 0; p.hidden = false; p.hasTarget = false; p.inArena = true; p.tile = -1; p.respawnAt = 0;
+      if (this.arena === 'cuadro') this.wallSolve(p);
+      return;
+    }
     if (this.arena === 'muro') {
       const cols = 7;
       p.x = -6 + (i % cols) * 2 + (Math.floor(i / cols) % 2) * 0.8;
@@ -248,6 +262,7 @@ export class Room {
         for (const pl of this.players.values()) { pl.score = 0; pl.streak = 0; pl.eliminated = false; pl.lastGain = 0; }
         this.qIndex = -1;
         this.arena = this.gameFor(this.questions[0]);
+          if (this.arena === 'cuadro') this.layoutCuadro();
         this.respawnAll();
         this.setPhase('waiting', this.settings.autoNext ? now + AUTO_NEXT_MS : 0);
         break;
@@ -280,9 +295,10 @@ export class Room {
         }
         if (Number.isFinite(Number(s.defaultTime))) this.settings.defaultTime = clamp(Math.round(Number(s.defaultTime)), MIN_QUESTION_SECONDS, MAX_QUESTION_SECONDS);
         if (this.phase === 'lobby' && (s.mode === 'todos' || s.mode === 'ultimo')) this.settings.mode = s.mode;
-        if ((this.phase === 'lobby' || this.phase === 'podium') && (s.game === 'piso' || s.game === 'muro') && s.game !== this.settings.game) {
+        if ((this.phase === 'lobby' || this.phase === 'podium') && GAME_IDS.includes(s.game) && s.game !== this.settings.game) {
           this.settings.game = s.game;
           this.arena = this.gameFor(this.questions[0]);
+          if (this.arena === 'cuadro') this.layoutCuadro();
           if (this.phase === 'podium') this.respawnAll();
         }
         this.dirty = true;
@@ -309,10 +325,54 @@ export class Room {
     if (game === this.arena) return false;
     this.arena = game;
     this.wallZ = MURO.startZ;
+    if (game === 'cuadro') this.layoutCuadro();
     const list = [...this.players.values()].filter((p) => p.inArena && !p.eliminated);
     list.forEach((p, i) => this.spawn(p, i, list.length));
     this.dirty = true;
     return true;
+  }
+
+  // Cuadro apretado: el tamaño depende de cuántas personas juegan y las paredes cambian en cada pregunta
+  layoutCuadro() {
+    const count = [...this.players.values()].filter((p) => p.inArena && !p.eliminated).length || this.players.size;
+    const H = cuadroHalf(count);
+    const walls = [];
+    const want = H < 3.2 ? 2 : H < 4.5 ? 3 : 4;
+    const T = CUADRO_WALL.thick / 2;
+    for (let tries = 0; walls.length < want && tries < 80; tries++) {
+      const horiz = Math.random() < 0.5;
+      const len = Math.min(H * 0.9, 0.9 + Math.random() * 0.4 * H);
+      const along = (Math.random() * 2 - 1) * (H - 0.7 - len / 2);
+      const across = (Math.random() * 2 - 1) * (H - 1.1);
+      const w = horiz ? { x: along, z: across, hw: len / 2, hd: T } : { x: across, z: along, hw: T, hd: len / 2 };
+      if (walls.some((o) => Math.hypot(o.x - w.x, o.z - w.z) < 1.8)) continue;
+      walls.push({ x: r2(w.x), z: r2(w.z), hw: r2(w.hw), hd: r2(w.hd) });
+    }
+    this.cuadro = { half: H, walls };
+    this.dirty = true;
+  }
+
+  // Empuja a la persona fuera de las paredes del cuadro
+  wallSolve(p) {
+    const R = PLAYER_RADIUS;
+    for (const w of this.cuadro.walls) {
+      const cx = clamp(p.x, w.x - w.hw, w.x + w.hw), cz = clamp(p.z, w.z - w.hd, w.z + w.hd);
+      let dx = p.x - cx, dz = p.z - cz;
+      const d = Math.hypot(dx, dz);
+      if (d >= R) continue;
+      if (d < 1e-4) { // el centro quedó dentro: sale por el lado más cercano
+        const px = w.hw - Math.abs(p.x - w.x), pz = w.hd - Math.abs(p.z - w.z);
+        if (px < pz) p.x = w.x + Math.sign(p.x - w.x || 1) * (w.hw + R); else p.z = w.z + Math.sign(p.z - w.z || 1) * (w.hd + R);
+      } else { p.x = cx + (dx / d) * R; p.z = cz + (dz / d) * R; }
+    }
+  }
+
+  // Zona (respuesta) donde está parada una persona, según el escenario
+  zoneOf(p, n) {
+    if (this.arena === 'muro') return laneAt(p.x, n);
+    if (this.arena === 'cuadro') return tileAt(p.x, p.z, n, this.cuadro.half);
+    if (this.arena === 'lava') { const L = lavaLayout(n); const i = platformAt(p.x, p.z, L); return i >= 0 ? L[i].q : -1; }
+    return tileAt(p.x, p.z, n);
   }
 
   // ---------- fases ----------
@@ -337,6 +397,9 @@ export class Room {
     this.qStart = now;
     this.reveal = null;
     this.cracked = this.arena === 'piso' ? this.makeCracked(q.options.length) : [];
+    if (this.arena === 'cuadro') { this.layoutCuadro(); for (const p of this.players.values()) if (p.inArena) this.wallSolve(p); }
+    // en la lava, cada pregunta es una carrera desde la isla de salida
+    if (this.arena === 'lava') { const list = this.activePlayers(); list.forEach((p, i) => this.spawn(p, i, list.length)); }
     this.wallZ = MURO.startZ;
     for (const p of this.players.values()) { p.tile = -1; p.tileSince = now; p.lastGain = 0; }
     this.setPhase('question', now + secs * 1000);
@@ -371,11 +434,12 @@ export class Room {
     const cracked = new Set(this.cracked);
     const muro = this.arena === 'muro';
     const door = doorCenters(n)[q.correct];
+    const piso = this.arena === 'piso';
     for (const p of active) {
-      const k = muro ? -1 : subIndexAt(p.x, p.z, n);
-      const t = muro ? laneAt(p.x, n) : subs[k].q;
-      counts[t]++;
-      const safe = muro ? Math.abs(p.x - door) <= MURO.doorW / 2 - PLAYER_RADIUS * 0.6 : t === q.correct && !cracked.has(k);
+      const k = piso ? subIndexAt(p.x, p.z, n) : -1;
+      const t = piso ? subs[k].q : this.zoneOf(p, n);
+      if (t >= 0) counts[t]++;
+      const safe = muro ? Math.abs(p.x - door) <= MURO.doorW / 2 - PLAYER_RADIUS * 0.6 : piso ? t === q.correct && !cracked.has(k) : t === q.correct;
       if (safe) {
         const elapsed = clamp((p.tileSince - this.qStart) / duration, 0, 1);
         const speed = Math.round(50 * (1 - elapsed));
@@ -397,7 +461,10 @@ export class Room {
       if (eliminate) p.eliminateAfter = true;
     }
     const holes = [];
-    if (!muro) subs.forEach((s, k) => { if (s.q !== q.correct || cracked.has(k)) holes.push(k); });
+    // holes: lo que se cae (losas, zonas del cuadro o plataformas de la lava)
+    if (piso) subs.forEach((s, k) => { if (s.q !== q.correct || cracked.has(k)) holes.push(k); });
+    if (this.arena === 'cuadro') for (let i = 0; i < n; i++) if (i !== q.correct) holes.push(i);
+    if (this.arena === 'lava') lavaLayout(n).forEach((pl, i) => { if (pl.q !== q.correct) holes.push(i); });
     this.reveal = { correct: q.correct, wrong, holes, counts, gains, explanation: q.explanation, at: now };
     this.setPhase('reveal', now + REVEAL_MS);
   }
@@ -442,6 +509,7 @@ export class Room {
       switch (this.phase) {
         case 'starting':
           this.arena = this.gameFor(this.questions[0]);
+          if (this.arena === 'cuadro') this.layoutCuadro();
           [...this.players.values()].forEach((p, i, arr) => { p.customUntil = 0; this.spawn(p, i, arr.length); });
           this.setPhase('waiting', this.settings.autoNext ? now + AUTO_NEXT_MS : 0);
           break;
@@ -472,13 +540,20 @@ export class Room {
       }
     }
 
+    // quien cayó a la lava regresa a la isla mientras la ronda siga
+    if (this.arena === 'lava' && (this.phase === 'waiting' || this.phase === 'question')) {
+      for (const p of this.players.values()) {
+        if (p.hidden && p.respawnAt && now >= p.respawnAt && !p.eliminated) { this.spawn(p, Math.floor(Math.random() * 9), 9); this.dirty = true; }
+      }
+    }
+
     if (this.phase === 'lobby' || this.phase === 'starting') return;
     this.simulate(dt, now);
   }
 
   holesAt(now) {
     // losas que ya cayeron (durante la revelación)
-    if (this.arena !== 'piso' || this.phase !== 'reveal' || !this.reveal || now < this.reveal.at + FALL_DELAY_MS) return null;
+    if (this.arena === 'muro' || this.phase !== 'reveal' || !this.reveal || now < this.reveal.at + FALL_DELAY_MS) return null;
     return this.reveal.holes;
   }
 
@@ -561,6 +636,18 @@ export class Room {
     });
   }
 
+  // ¿Hay piso firme en x,z?
+  floorAt(x, z, n, holes) {
+    if (this.arena === 'muro') return true;
+    if (this.arena === 'lava') {
+      const L = lavaLayout(n);
+      return platformAt(x, z, L, holes ? new Set(holes) : null) >= 0;
+    }
+    if (!holes) return true;
+    if (this.arena === 'cuadro') return !holes.includes(tileAt(x, z, n, this.cuadro.half));
+    return !holes.includes(subIndexAt(x, z, n));
+  }
+
   simulate(dt, now) {
     const n = this.question ? this.question.options.length : 4;
     if (this.sweeperActive()) this.sweepA = (this.sweepA + SWEEPER.speed * dt) % (Math.PI * 2);
@@ -579,6 +666,8 @@ export class Room {
         p.vy -= GRAVITY * dt;
         p.y += p.vy * dt;
         p.x += p.kx * dt; p.z += p.kz * dt;
+        // en la lava se quema enseguida y vuelve a la isla si la ronda sigue
+        if (this.arena === 'lava' && p.y < LAVA.level - 0.2) { p.hidden = true; p.respawnAt = now + 1400; this.dirty = true; }
         if (p.y < -25) p.hidden = true;
         continue;
       }
@@ -607,12 +696,17 @@ export class Room {
       p.kx *= decay; p.kz *= decay;
 
       // ¿hay piso debajo?
-      const overHole = holes && holes.includes(subIndexAt(p.x, p.z, n));
+      const overHole = !this.floorAt(p.x, p.z, n, holes);
       if (p.y > 0 || p.vy > 0 || overHole) {
+        const prevY = p.y;
         p.vy -= GRAVITY * dt;
         p.y += p.vy * dt;
-        if (!overHole && p.y <= 0) { p.y = 0; p.vy = 0; }
-        if (overHole && p.y < -0.6) { p.falling = true; this.dirty = true; }
+        // aterriza si venía de arriba; si ya bajó de la orilla, de un hueco no se sale caminando
+        if (!overHole && p.y <= 0 && prevY > -0.25) { p.y = 0; p.vy = 0; }
+        if (p.y < -0.6) {
+          p.falling = true; this.dirty = true;
+          if (this.arena === 'lava') this.events.push({ k: 'burn', b: p.id });
+        }
       }
 
       if (muro) {
@@ -620,6 +714,13 @@ export class Room {
         p.x = clamp(p.x, -MURO.halfW + PLAYER_RADIUS, MURO.halfW - PLAYER_RADIUS);
         if (p.z < MURO.zFront + PLAYER_RADIUS) p.z = MURO.zFront + PLAYER_RADIUS;
         if (p.z > MURO.zBack + 0.2) { p.falling = true; p.vy = Math.min(p.vy, 0); p.kz = Math.max(p.kz, 2); this.dirty = true; this.events.push({ k: 'fall', b: p.id }); }
+      } else if (this.arena === 'cuadro') {
+        const L = this.cuadro.half - PLAYER_RADIUS;
+        p.x = clamp(p.x, -L, L); p.z = clamp(p.z, -L, L);
+        if (p.y < CUADRO_WALL.height) this.wallSolve(p);
+      } else if (this.arena === 'lava') {
+        const L = LAVA.half - PLAYER_RADIUS;
+        p.x = clamp(p.x, -L, L); p.z = clamp(p.z, -L, L);
       } else {
         if (this.settings.obstacles && !overHole) this.obstacleHits(p, now);
         // paredes invisibles en la orilla
@@ -653,7 +754,7 @@ export class Room {
 
       // losa actual (para el bono de rapidez)
       if (this.phase === 'question') {
-        const tile = muro ? laneAt(p.x, n) : tileAt(p.x, p.z, n);
+        const tile = this.zoneOf(p, n);
         if (tile !== p.tile) { p.tile = tile; p.tileSince = now; }
       }
       bodies.push(p);
@@ -722,13 +823,14 @@ export class Room {
       qIndex: this.qIndex, qTotal: this.questions.length, question: this.publicQuestion(),
       reveal: this.phase === 'reveal' || this.phase === 'results' ? this.reveal : null,
       players, settings: this.settings, locked: this.locked, arena: this.arena,
+      cuadro: this.arena === 'cuadro' ? this.cuadro : undefined,
     };
     if (forHost) {
       base.questions = this.questions;
       if (this.phase === 'question' && this.question) {
         const n = this.question.options.length;
         const counts = new Array(n).fill(0);
-        for (const p of this.activePlayers()) if (!p.falling) counts[this.arena === 'muro' ? laneAt(p.x, n) : tileAt(p.x, p.z, n)]++;
+        for (const p of this.activePlayers()) if (!p.falling) { const z = this.zoneOf(p, n); if (z >= 0) counts[z]++; }
         base.cracked = this.cracked;
         base.live = counts;
       }

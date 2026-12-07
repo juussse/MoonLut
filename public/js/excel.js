@@ -23,11 +23,13 @@ function headerIndex(row) {
   return idx;
 }
 
-// "Muro", "Muro que avanza" → muro · "Piso", "Losas", "Piso que se cae" → piso · vacío → el del panel
+// Piso, Muro, Cuadro o Lava (también el nombre completo del juego); vacío → el del panel
 function gameOf(v) {
   const g = norm(v);
   if (!g) return '';
-  if (g.includes('muro') || g.includes('pared') || g.includes('puerta')) return 'muro';
+  if (g.includes('lava') || g.includes('repisa')) return 'lava';
+  if (g.includes('cuadro') || g.includes('apretado')) return 'cuadro';
+  if (g.includes('muro') || g.includes('puerta')) return 'muro';
   if (g.includes('piso') || g.includes('losa') || g.includes('suelo')) return 'piso';
   return '';
 }

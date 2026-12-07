@@ -1,5 +1,49 @@
-// Controles: tocar el piso, joystick en pantalla, teclado y botones.
+// Controles: flechas del teclado, joystick (dedo o ratón), tocar el piso y botones.
 import { PUSH_COOLDOWN_MS } from '/shared/constants.js';
+
+// Joystick en pantalla. Funciona con el dedo y con el ratón (arrastrando).
+export class Joystick {
+  constructor(pad) {
+    this.pad = pad;
+    this.knob = pad.querySelector('.knob');
+    this.x = 0; this.y = 0; this.active = false; this.id = null;
+    const R = 46;
+    const move = (e) => {
+      const r = pad.getBoundingClientRect();
+      let x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(x, y);
+      if (d > R) { x = (x / d) * R; y = (y / d) * R; }
+      this.knob.style.transform = `translate(${x}px, ${y}px)`;
+      this.x = x / R; this.y = y / R;
+    };
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      pad.setPointerCapture(e.pointerId);
+      this.active = true; this.id = e.pointerId;
+      this.onStart?.();
+      move(e);
+    });
+    pad.addEventListener('pointermove', (e) => { if (this.active && e.pointerId === this.id) move(e); });
+    const end = (e) => {
+      if (e.pointerId !== this.id) return;
+      this.active = false; this.x = 0; this.y = 0;
+      this.knob.style.transform = '';
+    };
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+  }
+}
+
+// Dirección a partir de las teclas presionadas (flechas; WASD también funciona)
+export function keyAxes(keys) {
+  let mx = 0, mz = 0;
+  if (keys.has('arrowleft') || keys.has('a')) mx -= 1;
+  if (keys.has('arrowright') || keys.has('d')) mx += 1;
+  if (keys.has('arrowup') || keys.has('w')) mz -= 1;
+  if (keys.has('arrowdown') || keys.has('s')) mz += 1;
+  return [mx, mz];
+}
+
 export class Controls {
   constructor({ view, net, root, onEmote }) {
     this.view = view;
@@ -10,10 +54,8 @@ export class Controls {
     this.enabled = true;
     this.lastSent = '';
     this.lastSentAt = 0;
-    this.stick = { active: false, id: null, x: 0, y: 0 };
     this.onEmote = onEmote;
 
-    // teclado
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || e.target.closest('input, textarea, select')) return;
       const k = e.key.toLowerCase();
@@ -27,34 +69,8 @@ export class Controls {
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
 
-    // joystick
-    const pad = root.querySelector('.joystick');
-    const knob = root.querySelector('.joystick .knob');
-    this.pad = pad; this.knob = knob;
-    const R = 46;
-    const move = (e) => {
-      const r = pad.getBoundingClientRect();
-      let x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
-      const d = Math.hypot(x, y);
-      if (d > R) { x = (x / d) * R; y = (y / d) * R; }
-      knob.style.transform = `translate(${x}px, ${y}px)`;
-      this.stick.x = x / R; this.stick.y = y / R;
-    };
-    pad.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      pad.setPointerCapture(e.pointerId);
-      this.stick.active = true; this.stick.id = e.pointerId;
-      this.state.tg = null;
-      move(e);
-    });
-    pad.addEventListener('pointermove', (e) => { if (this.stick.active && e.pointerId === this.stick.id) move(e); });
-    const end = (e) => {
-      if (e.pointerId !== this.stick.id) return;
-      this.stick.active = false; this.stick.x = 0; this.stick.y = 0;
-      knob.style.transform = '';
-    };
-    pad.addEventListener('pointerup', end);
-    pad.addEventListener('pointercancel', end);
+    this.stick = new Joystick(root.querySelector('.joystick'));
+    this.stick.onStart = () => { this.state.tg = null; };
 
     root.querySelectorAll('[data-act="jump"]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.jump(); }));
     root.querySelectorAll('[data-act="push"]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.push(); }));
@@ -101,12 +117,7 @@ export class Controls {
   }
 
   readAxes() {
-    let mx = 0, mz = 0;
-    const k = this.keys;
-    if (k.has('a') || k.has('arrowleft')) mx -= 1;
-    if (k.has('d') || k.has('arrowright')) mx += 1;
-    if (k.has('w') || k.has('arrowup')) mz -= 1;
-    if (k.has('s') || k.has('arrowdown')) mz += 1;
+    let [mx, mz] = keyAxes(this.keys);
     if (this.stick.active) { mx = this.stick.x; mz = this.stick.y; }
     const d = Math.hypot(mx, mz);
     if (d > 1) { mx /= d; mz /= d; }
@@ -120,7 +131,6 @@ export class Controls {
     this.state.mx = Math.round(mx * 100) / 100;
     this.state.mz = Math.round(mz * 100) / 100;
     if (Math.hypot(mx, mz) > 0.15) this.state.tg = null;
-    // si ya llegué al punto tocado, lo olvido
     const me = this.view.myPosition();
     if (this.state.tg && me && Math.hypot(me.x - this.state.tg[0], me.z - this.state.tg[1]) < 0.3) this.state.tg = null;
     const key = `${this.state.mx},${this.state.mz},${this.state.jc},${this.state.pc},${this.state.ts}`;

@@ -255,9 +255,9 @@ function buildBack(id, color) {
     }
     case 'capa': {
       const pivot = new THREE.Group();
-      pivot.position.set(0, 1.46, -0.25);
+      pivot.position.set(0, 1.47, -0.3);
       const cape = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.15, 0.04), m);
-      cape.position.y = -0.575;
+      cape.position.set(0, -0.575, -0.02);
       const trim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.05), gold());
       trim.position.y = -1.13;
       pivot.add(cape, trim);
@@ -449,7 +449,8 @@ export class Avatar {
     this.body.position.y = bob;
     this.body.rotation.z = spin * 0.15;
     // complementos animados
-    for (const c of this.capes || []) c.rotation.x = -(moving ? 0.45 + Math.sin(t * 14) * 0.08 : 0.08 + Math.sin(t * 2) * 0.03) - (air ? 0.4 : 0);
+    // la capa se abre hacia atrás (ángulo positivo = lejos de la espalda)
+    for (const c of this.capes || []) c.rotation.x = (moving ? 0.5 + Math.sin(t * 14) * 0.08 : 0.12 + Math.sin(t * 2) * 0.03) + (air ? 0.45 : 0);
     for (const w of this.wings || []) w.rotation.y = w.userData.wing * (air ? 0.6 + Math.sin(t * 18) * 0.5 : 0.2 + Math.sin(t * 3) * 0.12);
     for (const f of this.flames || []) { const k = air ? 1.6 : 0.5; f.scale.set(1, k * (0.8 + Math.random() * 0.4), 1); }
     for (const b of this.bulbs || []) b.position.y = 0.42 + Math.sin(t * 4 + b.userData.bob) * 0.03;

@@ -1,7 +1,7 @@
 // Prueba de extremo a extremo: un anfitrión y 15 participantes simulados.
 // Uso: inicia el servidor (npm start) y en otra terminal: npm test
 import WebSocket from 'ws';
-import { subTiles, doorCenters, BUMPERS } from '../shared/constants.js';
+import { subTiles, doorCenters, BUMPERS, cuadroHalf } from '../shared/constants.js';
 
 const URL = process.env.URL || 'ws://localhost:3000/ws';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -245,6 +245,59 @@ await sleep(300);
 h4.send({ t: 'host', cmd: 'endTime' });
 await sleep(3500 + 5300);
 check('Al terminar, cambia al escenario de la siguiente (piso)', h4.room.arena === 'piso' && h4.room.phase === 'waiting');
+
+// Juego 3: Cuadro apretado
+const h5 = client(); await h5.open;
+h5.send({ t: 'host_create', questions: [{ text: 'Cuadro', options: ['a', 'b'], correct: 1, time: 5 }], settings: { game: 'cuadro' } });
+const ok5 = await h5.wait((m) => m.t === 'host_ok');
+const cb = [];
+for (let i = 0; i < 6; i++) { const c = client(); await c.open; c.send({ t: 'join', code: ok5.code }); c.joined = await c.wait((m) => m.t === 'joined'); cb.push(c); }
+h5.send({ t: 'host', cmd: 'start' });
+await sleep(11300);
+const cu = h5.room.cuadro;
+check('El cuadro se ajusta al número de personas', cu && cu.half === cuadroHalf(6), `(medio lado ${cu?.half})`);
+check('El cuadro tiene paredes que estorban', cu && cu.walls.length >= 2, `(${cu?.walls.length} paredes)`);
+const inside = h5.snap.p.every((x) => Math.abs(x[1]) <= cu.half && Math.abs(x[3]) <= cu.half);
+check('Todos caben dentro del cuadro', inside);
+h5.send({ t: 'host', cmd: 'next' });
+await sleep(400);
+const H5 = h5.room.cuadro.half;
+cb.forEach((c, i) => c.send({ t: 'in', mx: 0, mz: 0, jc: 0, pc: 0, ts: 1, tg: [i < 3 ? H5 * 0.6 : -H5 * 0.6, (i % 3 - 1) * H5 * 0.5] }));
+await sleep(5400);
+const g5 = h5.room.reveal?.gains || {};
+const rightC = cb.slice(0, 3).filter((c) => g5[c.joined.id] > 0).length;
+check('En el cuadro, el lado correcto gana', rightC >= 2, `(${rightC}/3; empujarse entre paredes puede sacar a alguien)`);
+await sleep(1700);
+const losersC = cb.filter((c) => g5[c.joined.id] === 0);
+const fellC = losersC.filter((c) => { const x = h5.snap.p.find((y) => y[0] === c.joined.id); return !x || (x[5] & 8); }).length;
+check('En el cuadro, quien quedó del lado incorrecto se cae', losersC.length > 0 && fellC === losersC.length, `(${fellC}/${losersC.length})`);
+
+// Juego 4: Piso de lava
+const h6 = client(); await h6.open;
+h6.send({ t: 'host_create', questions: [{ text: 'Lava', options: ['a', 'b'], correct: 0, time: 10 }], settings: { game: 'lava' } });
+const ok6 = await h6.wait((m) => m.t === 'host_ok');
+const lv = client(); await lv.open; lv.send({ t: 'join', code: ok6.code }); const lj6 = await lv.wait((m) => m.t === 'joined');
+h6.send({ t: 'host', cmd: 'start' });
+await sleep(11500);
+lv.send({ t: 'in', mx: 0, mz: 1, jc: 0, pc: 0, ts: 1 }); // camina hacia la lava sin saltar
+const burned = await h6.wait((m) => m.t === 's' && m.ev?.some((e) => e.k === 'burn' && e.b === lj6.id), 4000);
+check('Caminar fuera de la isla te tira a la lava', !!burned);
+lv.send({ t: 'in', mx: 0, mz: 0, jc: 0, pc: 0, ts: 1 });
+await sleep(2200);
+const back = h6.snap.p.find((x) => x[0] === lj6.id);
+check('Después de quemarse vuelve a la isla', back && Math.abs(back[1]) <= 2 && Math.abs(back[3]) <= 2 && !(back[5] & 8));
+// salto desde la orilla de la isla hasta la repisa A (izquierda), ya con la pregunta
+h6.send({ t: 'host', cmd: 'next' });
+await sleep(1500);
+lv.send({ t: 'in', mx: -1, mz: 0, jc: 0, pc: 0, ts: 1 });
+for (let k = 0; k < 100; k++) { await sleep(15); const me = h6.snap.p.find((x) => x[0] === lj6.id); if (me && me[1] <= -1.6) { lv.send({ t: 'in', mx: -1, mz: 0, jc: 1, pc: 0, ts: 1 }); break; } }
+await sleep(700);
+lv.send({ t: 'in', mx: 0, mz: 0, jc: 1, pc: 0, ts: 1 });
+await sleep(400);
+const onLedge = h6.snap.p.find((x) => x[0] === lj6.id);
+check('Saltando se llega a la repisa de la respuesta', onLedge && onLedge[1] < -5.3 && !(onLedge[5] & 8), `(x=${onLedge?.[1]})`);
+await sleep(9000);
+check('Quien está en la repisa correcta gana', (h6.room.reveal?.gains || {})[lj6.id] > 0);
 
 const fails = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - fails}/${results.length} pruebas pasaron`);

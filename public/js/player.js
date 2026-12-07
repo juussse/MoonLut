@@ -3,7 +3,7 @@ import { GameView } from './view.js';
 import { Controls } from './controls.js';
 import { Preview } from './preview.js';
 import { $, $$, el, toast, shapeSVG, sound, speak, confetti, MOON_LOGO, ICONS } from './ui.js';
-import { SKIN_COLORS, CLOTH_COLORS, HATS, BACKS, FACES, TILE_STYLES, ANIMALS, EMOTES, MAX_NAME_LEN, CUSTOMIZE_SECONDS, randomLook } from '/shared/constants.js';
+import { gameLabel, SKIN_COLORS, CLOTH_COLORS, HATS, BACKS, FACES, TILE_STYLES, ANIMALS, EMOTES, MAX_NAME_LEN, CUSTOMIZE_SECONDS, randomLook } from '/shared/constants.js';
 
 $$('[data-logo]').forEach((e) => { e.innerHTML = MOON_LOGO; });
 $('#dice').innerHTML = ICONS.dice;
@@ -14,6 +14,21 @@ $('#mute').addEventListener('click', () => { sound.toggle(); paintMute(); });
 
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 document.body.classList.toggle('is-touch', isTouch);
+
+// En computadora se mueve con las flechas; el botón cambia a joystick para usarlo con el ratón
+let useJoy = localStorage.getItem('moonlut-joy') === '1';
+const paintJoy = () => {
+  document.body.classList.toggle('use-joy', useJoy);
+  const b = $('#joy-toggle');
+  b.innerHTML = useJoy ? ICONS.keyboard : ICONS.joystick;
+  b.classList.toggle('on', useJoy);
+  b.title = useJoy ? 'Usar flechas' : 'Usar joystick';
+  b.setAttribute('aria-label', b.title);
+};
+paintJoy();
+// los botones no se quedan con el foco: así Espacio siempre salta
+document.addEventListener('click', (e) => e.target.closest?.('button')?.blur());
+$('#joy-toggle').addEventListener('click', () => { useJoy = !useJoy; localStorage.setItem('moonlut-joy', useJoy ? '1' : '0'); paintJoy(); sound.play('pop'); });
 
 const SESSION_KEY = 'moonlut-sesion';
 const state = {
@@ -136,7 +151,7 @@ let nameDirty = false;
 
 function buildCustomizer() {
   if (state.preview) return;
-  state.preview = new Preview($('#preview'), state.look);
+  state.preview = new Preview($('#preview'), state.look, { joystick: $('.joy-preview') });
   const tabs = $('#tabs');
   const renderTabs = () => tabs.replaceChildren(...TABS.map((t) => el('button', {
     class: 'tab' + (t.id === activeTab ? ' active' : ''), role: 'tab', 'aria-selected': t.id === activeTab ? 'true' : 'false',
@@ -253,10 +268,10 @@ function onPhaseChange(r, p, prev) {
   if (r.phase === 'reveal' && r.reveal) {
     const gain = r.reveal.gains[p.id];
     if (gain > 0) { flash(`+${gain}`, 'good', 'Correcto'); sound.play('good'); }
-    else if (gain === 0) { flash('Casi', 'bad'); setTimeout(() => sound.play('fall'), r.arena === 'piso' ? 1000 : 400); }
+    else if (gain === 0) { flash('Casi', 'bad'); setTimeout(() => sound.play('fall'), r.arena === 'muro' ? 400 : 1000); }
   }
   if (r.phase === 'results' && p.eliminated) flash('Espectador', 'info');
-  const arenaName = r.arena === 'muro' ? 'Muro que avanza' : 'Piso que se cae';
+  const arenaName = gameLabel(r.arena);
   if (r.arena !== state.lastArena && ['waiting', 'question'].includes(r.phase)) { flash(arenaName, 'info'); state.lastArena = r.arena; }
   if (r.phase === 'podium') renderPodium(r);
 }
