@@ -57,7 +57,7 @@ export class GameView {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // en pantallas verticales (celular) se aleja la cámara para ver toda la plataforma
-    this.camera.fov = w / h < 0.8 ? 68 : 55;
+    this.camera.fov = w / h < 0.8 ? 64 : 55;
     this.camera.updateProjectionMatrix();
   }
 
@@ -238,8 +238,10 @@ export class GameView {
     if (me) {
       const portrait = this.camera.aspect < 0.8;
       // sigue al personaje pero sin perder de vista la plataforma
-      look.set(me.x * 0.55, 0.5, me.z * 0.55);
-      desired.set(look.x, portrait ? 15 : 11.5, look.z + (portrait ? 13 : 12));
+      // en celular vertical la cámara se aleja más para que quepa toda la plataforma
+      const f = portrait ? 0.25 : 0.55;
+      look.set(me.x * f, 0.5, me.z * f + (portrait ? 1.2 : 0));
+      desired.set(look.x, portrait ? 23 : 11.5, look.z + (portrait ? 15 : 12));
     } else {
       const portrait = this.camera.aspect < 0.8;
       const tt = t / 1000;

@@ -88,7 +88,7 @@ export function makeSign(text, style) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  const scale = 3.4;
+  const scale = 4.2;
   s.scale.set(scale, (H / W) * scale, 1);
   return s;
 }
@@ -212,7 +212,7 @@ export class World {
       this.tiles.push({ mesh, top, cx, cz, vy: 0, y: -TILE_DEPTH / 2 });
       if (options && options[i]) {
         const sign = makeSign(options[i], style);
-        sign.position.set(cx, 3.6, cz);
+        sign.position.set(cx, 3.4, cz);
         this.scene.add(sign);
         this.signs.push(sign);
       }

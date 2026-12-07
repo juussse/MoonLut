@@ -222,7 +222,7 @@ function renderLive(r) {
           el('div', {}, el('div', { style: 'font-weight:800;color:var(--ink)' }, o, i === full.correct ? ' ✓' : ''), el('div', { class: 'bar' }, el('i', { style: `width:${((counts[i] || 0) / total) * 100}%;background:${s.color}` }))),
           el('b', { style: 'color:var(--ink)' }, counts[i] || 0));
       })),
-      full.explanation ? el('p', { class: 'small', style: 'margin:10px 0 0' }, `Explicación: ${full.explanation}`) : null,
+      ...(full.explanation ? [el('p', { class: 'small', style: 'margin:10px 0 0' }, `Explicación: ${full.explanation}`)] : []),
     );
   } else if (r.phase === 'waiting' && r.questions?.[r.qIndex + 1]) {
     $('#qinfo-title').textContent = `Sigue: pregunta ${r.qIndex + 2} de ${r.qTotal}`;
