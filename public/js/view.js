@@ -323,7 +323,7 @@ export class GameView {
       // pantalla de inicio: la cámara gira despacio alrededor de la plataforma
       this.orbit += dt * 0.12;
       look.set(0, 0, 0);
-      desired.set(Math.sin(this.orbit) * 22, 13, Math.cos(this.orbit) * 22);
+      desired.set(Math.sin(this.orbit) * 19, 12, Math.cos(this.orbit) * 19);
     } else if (me) {
       if (muro) {
         look.set(me.x * 0.35, 0.8, me.z - 4);

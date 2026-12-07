@@ -9,8 +9,8 @@ export class Preview {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-    this.camera.position.set(0, 1.7, 6.2);
-    this.camera.lookAt(0, 1.15, 0);
+    this.camera.position.set(0, 1.9, 8.6);
+    this.camera.lookAt(0, 1.05, 0);
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#6b5aa8', 2));
     const d = new THREE.DirectionalLight('#fff3e0', 1.4);
     d.position.set(3, 5, 4);

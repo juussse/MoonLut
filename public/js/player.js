@@ -34,6 +34,7 @@ const controls = new Controls({ view, net, root: $('#hud'), onEmote: emote });
 controls.setEnabled(false);
 controls.onPush = () => sound.play('pop');
 view.onEvent = onGameEvent;
+window.__moonlut = { view, state };
 
 function onStatus(s) {
   $('#conn').classList.toggle('hidden', s === 'open' || !state.me || state.kicked);

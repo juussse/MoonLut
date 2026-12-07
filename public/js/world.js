@@ -60,7 +60,7 @@ const neutralTex = canvasTex(128, 128, (g, W, H) => {
 });
 
 const crackTex = canvasTex(256, 256, (g) => {
-  g.strokeStyle = 'rgba(20,12,40,0.85)';
+  g.strokeStyle = 'rgba(255,255,255,0.9)';
   g.lineCap = 'square';
   const branch = (x, y, a, len, w) => {
     if (len < 10 || w < 1) return;
@@ -70,7 +70,7 @@ const crackTex = canvasTex(256, 256, (g) => {
     if (Math.random() < 0.55) branch(x2, y2, a + (Math.random() < 0.5 ? 1 : -1) * (0.6 + Math.random() * 0.5), len * 0.55, w * 0.6);
   };
   for (let k = 0; k < 5; k++) branch(128, 128, (k / 5) * Math.PI * 2 + Math.random() * 0.5, 46 + Math.random() * 20, 7);
-  g.fillStyle = 'rgba(20,12,40,0.9)';
+  g.fillStyle = 'rgba(255,255,255,0.9)';
   g.fillRect(118, 118, 20, 20);
 });
 
@@ -203,7 +203,7 @@ export class World {
     const grassMat = lam('#7ad69a', { flatShading: true });
     const trunkMat = lam('#6b4a3a');
     const leafMats = [lam('#3fbf7f', { flatShading: true }), lam('#2fa3a3', { flatShading: true }), lam('#9be37a', { flatShading: true })];
-    const spots = [[-20, -4, -14], [21, -6, -10], [-24, -8, 10], [19, -3, 17], [0, -10, -28], [30, -12, 2], [-32, -6, -24]];
+    const spots = [[-27, -5, -18], [28, -7, -14], [-32, -9, 12], [26, -4, 22], [0, -11, -36], [38, -13, 2], [-40, -7, -30]];
     for (const [x, y, z] of spots.slice(0, this.low ? 4 : spots.length)) {
       const isl = new THREE.Group();
       const s = 1.4 + Math.random() * 1.6;
@@ -380,7 +380,7 @@ export class World {
         crack.rotation.z = Math.random() * Math.PI;
         crack.position.y = TILE_DEPTH / 2 + 0.01;
         mesh.add(crack);
-        top.color = new THREE.Color('#d9d4ee');
+        top.color = new THREE.Color('#7e7896');
       }
       const dist = Math.hypot(cx, cz);
       this.tiles.push({ mesh, top, cx, cz, k, cracked: isCracked, vy: 0, y: -TILE_DEPTH / 2, popDelay: dist * 0.045, fall: 0 });
