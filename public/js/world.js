@@ -385,7 +385,7 @@ export class World {
       const dist = Math.hypot(cx, cz);
       this.tiles.push({ mesh, top, cx, cz, k, cracked: isCracked, vy: 0, y: -TILE_DEPTH / 2, popDelay: dist * 0.045, fall: 0 });
     });
-    this.popAt = this.t;
+    this.popAt = Date.now(); // tiempo real: no se atora si la pestaña estuvo en segundo plano
     if (options) {
       rects.forEach((r, q) => {
         if (!options[q]) return;
@@ -582,7 +582,7 @@ export class World {
     const R = this.reveal;
     const since = R ? now - R.at : -Infinity;
     for (const tl of this.tiles) {
-      const pk = (this.t - this.popAt - tl.popDelay) / 0.35;
+      const pk = ((now - this.popAt) / 1000 - tl.popDelay) / 0.35;
       const pop = pk >= 1 ? 1 : pk <= 0 ? 0 : easeOut(pk);
       const baseY = -TILE_DEPTH / 2 - (1 - pop) * 1.2;
       if (R && R.holes.has(tl.k)) {
