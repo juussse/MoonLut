@@ -1,4 +1,5 @@
-// Controles: tocar la losa (lo más fácil), joystick en pantalla, teclado y botones.
+// Controles: tocar el piso, joystick en pantalla, teclado y botones.
+import { PUSH_COOLDOWN_MS } from '/shared/constants.js';
 export class Controls {
   constructor({ view, net, root, onEmote }) {
     this.view = view;
@@ -55,8 +56,11 @@ export class Controls {
     pad.addEventListener('pointerup', end);
     pad.addEventListener('pointercancel', end);
 
-    root.querySelector('[data-act="jump"]').addEventListener('pointerdown', (e) => { e.preventDefault(); this.jump(); });
-    root.querySelector('[data-act="push"]').addEventListener('pointerdown', (e) => { e.preventDefault(); this.push(); });
+    root.querySelectorAll('[data-act="jump"]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.jump(); }));
+    root.querySelectorAll('[data-act="push"]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.push(); }));
+    this.pushEls = [...root.querySelectorAll('[data-act="push"]')];
+    this.pushReadyAt = 0;
+    this.pushAllowed = true;
 
     // tocar el piso para caminar hasta ahí
     const canvas = view.canvas;
@@ -77,11 +81,23 @@ export class Controls {
 
   jump() { if (this.enabled) { this.state.jc++; this.sendNow(); } }
   push() {
-    if (!this.enabled) return;
+    if (!this.enabled || !this.pushAllowed) return;
+    const now = performance.now();
+    if (now < this.pushReadyAt) return; // todavía recargando
+    this.pushReadyAt = now + PUSH_COOLDOWN_MS + 60;
     this.state.pc++;
     this.sendNow();
-    const b = document.querySelector('[data-act="push"]');
-    if (b) { b.classList.add('cool'); setTimeout(() => b.classList.remove('cool'), 1200); }
+    this.onPush?.();
+  }
+
+  // indicador de recarga del empujón (0 = listo, 1 = recién usado)
+  paintCooldown() {
+    const left = Math.max(0, this.pushReadyAt - performance.now());
+    const k = left / PUSH_COOLDOWN_MS;
+    for (const el of this.pushEls) {
+      el.style.setProperty('--cd', k.toFixed(3));
+      el.classList.toggle('cool', k > 0);
+    }
   }
 
   readAxes() {
@@ -98,6 +114,7 @@ export class Controls {
   }
 
   tick() {
+    this.paintCooldown();
     if (!this.enabled) { this.state.mx = 0; this.state.mz = 0; return; }
     const [mx, mz] = this.readAxes();
     this.state.mx = Math.round(mx * 100) / 100;

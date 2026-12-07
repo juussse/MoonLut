@@ -95,3 +95,16 @@ export function confetti(container, n = 80) {
 }
 
 export const MOON_LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="mg" cx="40%" cy="35%"><stop offset="0" stop-color="#fffbe6"/><stop offset="1" stop-color="#ffd84d"/></radialGradient></defs><mask id="mm"><rect width="64" height="64" fill="#fff"/><circle cx="46" cy="22" r="21" fill="#000"/></mask><circle cx="32" cy="32" r="26" fill="url(#mg)" mask="url(#mm)"/><circle cx="20" cy="38" r="3.2" fill="#f2c230"/><circle cx="28" cy="48" r="2.2" fill="#f2c230"/><circle cx="14" cy="26" r="1.8" fill="#f2c230"/></svg>`;
+
+// Íconos de línea (sin emojis)
+const svg = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+export const ICONS = {
+  sound: svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9c1.5 1.5 1.5 4.5 0 6M19 6c3 3 3 9 0 12"/>'),
+  mute: svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>'),
+  speak: svg('<path d="M3 4h18v12H9l-5 4v-4H3z"/><path d="M8 10h8"/>'),
+  dice: svg('<path d="M4 4h16v16H4z"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/>'),
+  edit: svg('<path d="M4 20h4L20 8l-4-4L4 16z"/>'),
+  close: svg('<path d="M5 5l14 14M19 5L5 19"/>'),
+  expand: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  copy: svg('<path d="M8 8h12v12H8z"/><path d="M4 16V4h12"/>'),
+};

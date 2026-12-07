@@ -150,15 +150,15 @@ function buildHat(id, color) {
 export function makeNameTag(text, highlight = false) {
   const c = document.createElement('canvas');
   const g = c.getContext('2d');
-  const font = 'bold 44px Nunito, "Trebuchet MS", sans-serif';
+  const font = '600 42px "Space Grotesk", "Segoe UI", sans-serif';
   g.font = font;
   const w = Math.ceil(g.measureText(text).width) + 40;
   c.width = w; c.height = 68;
   g.font = font;
-  g.fillStyle = highlight ? 'rgba(255,214,77,0.95)' : 'rgba(29,27,46,0.72)';
-  const r = 30;
-  g.beginPath(); g.roundRect(0, 4, w, 60, r); g.fill();
-  g.fillStyle = highlight ? '#1d1b2e' : '#ffffff';
+  g.fillStyle = highlight ? 'rgba(255,216,77,0.96)' : 'rgba(15,12,41,0.78)';
+  g.fillRect(0, 4, w, 60);
+  if (!highlight) { g.fillStyle = '#ffd84d'; g.fillRect(0, 60, w, 4); }
+  g.fillStyle = highlight ? '#0f0c29' : '#ffffff';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, w / 2, 36);
   const tex = new THREE.CanvasTexture(c);
@@ -170,6 +170,8 @@ export function makeNameTag(text, highlight = false) {
 }
 
 const shadowGeo = new THREE.CircleGeometry(0.5, 20);
+const leaderGeo = new THREE.RingGeometry(0.62, 0.78, 4);
+const leaderMat = new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false });
 
 export class Avatar {
@@ -211,9 +213,20 @@ export class Avatar {
     this.shadow.rotation.x = -Math.PI / 2;
     this.root.add(this.shadow);
 
+    // rombo dorado bajo quien va en primer lugar
+    this.leader = new THREE.Mesh(leaderGeo, leaderMat);
+    this.leader.rotation.x = -Math.PI / 2;
+    this.leader.visible = false;
+    this.root.add(this.leader);
+    this.squash = 0;
+    this.wasAir = false;
+
     this.setLook(look);
     this.setName(name);
   }
+
+  setLeader(on) { this.leader.visible = on; }
+  land() { this.squash = 1; }
 
   setLook(look) {
     if (this.lookKey === JSON.stringify(look)) return;
@@ -272,6 +285,10 @@ export class Avatar {
     this.shL.rotation.z = armLz; this.shR.rotation.z = armRz;
     this.body.position.y = bob;
     this.body.rotation.z = spin * 0.15;
+    // se aplasta un poquito al caer al piso
+    if (this.squash > 0) this.squash = Math.max(0, this.squash - dt * 5);
+    const sq = Math.sin(this.squash * Math.PI) * 0.18;
+    this.body.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6);
     this.headG.rotation.y = spin;
     // sombra en el piso
     const h = Math.max(0, this.root.position.y - groundY);
@@ -279,6 +296,7 @@ export class Avatar {
     this.shadow.position.y = -h + 0.02;
     const s = Math.max(0.4, 1 - h * 0.15);
     this.shadow.scale.set(s, s, s);
+    if (this.leader.visible) { this.leader.position.y = -h + 0.04; this.leader.rotation.z += dt * 1.5; }
   }
 
   dispose() {

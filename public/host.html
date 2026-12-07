@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1b1446">
-  <title>MoonLut · Panel de quien dirige</title>
+  <meta name="theme-color" content="#0b0920">
+  <title>MoonLut · Anfitrión</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
   <script src="/vendor/xlsx/xlsx.full.min.js" defer></script>
   <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
@@ -16,94 +16,101 @@
 <body class="host">
   <header class="topbar">
     <div class="brand"><span class="logo" data-logo></span><span>MoonLut</span></div>
-    <span class="sub">Piso que se cae · Panel de quien dirige</span>
   </header>
 
   <main class="host-main">
-    <!-- Paso 1: preguntas y ajustes -->
     <section id="setup">
       <div class="host-grid">
         <div>
           <div class="box">
-            <h2>1. Carga tus preguntas</h2>
+            <h2>Preguntas</h2>
             <label class="drop" id="drop">
               <input type="file" id="file" accept=".xlsx,.xls,.csv,.ods">
-              Toca aquí o arrastra tu archivo de Excel
-              <small>.xlsx, .xls o .csv · hasta 60 preguntas</small>
+              Subir Excel
+              <span class="ext">XLSX · XLS · CSV</span>
             </label>
-            <p class="small muted">¿No tienes uno? <a class="link" href="/plantilla-preguntas.xlsx" download>Descarga la plantilla de Excel</a>, llénala y súbela.</p>
+            <a class="link" href="/plantilla-preguntas.xlsx" download>Descargar plantilla</a>
             <div id="warnings"></div>
           </div>
           <div class="box">
-            <h2>2. Ajustes</h2>
-            <div class="field">Modo de juego
+            <h2>Juego</h2>
+            <div class="seg" id="game-seg">
+              <button data-game="piso" class="on">Piso que se cae</button>
+              <button data-game="muro">Muro que avanza</button>
+            </div>
+            <div class="field">Modo
               <select id="mode">
-                <option value="todos">Todos juegan (quien cae vuelve)</option>
-                <option value="ultimo">Último en pie (quien cae mira)</option>
+                <option value="todos">Todos juegan</option>
+                <option value="ultimo">Último en pie</option>
               </select>
             </div>
-            <div class="field">Segundos por pregunta<input type="number" id="time" min="5" max="60" value="15"></div>
-            <div class="field">Permitir empujones<label class="switch"><input type="checkbox" id="push" checked><span></span></label></div>
-            <div class="field">Pasar solas las preguntas<label class="switch"><input type="checkbox" id="auto"><span></span></label></div>
-            <p class="small muted">La columna "Tiempo" del Excel tiene prioridad sobre los segundos por pregunta.</p>
+            <div class="field">Segundos<input type="number" id="time" min="5" max="60" value="15"></div>
+            <div class="field">Empujones<label class="switch"><input type="checkbox" id="push" checked><span></span></label></div>
+            <div class="field">Obstáculos<label class="switch"><input type="checkbox" id="obstacles" checked><span></span></label></div>
+            <div class="field">Avance automático<label class="switch"><input type="checkbox" id="auto"><span></span></label></div>
             <button id="create" class="btn btn-big btn-moon" disabled>Crear sala</button>
             <p id="setup-error" class="error"></p>
           </div>
         </div>
         <div class="box">
-          <h2 id="preview-title">Vista previa de las preguntas</h2>
-          <p id="preview-empty" class="muted">Aquí verás tus preguntas cuando subas el archivo.</p>
+          <h2><span>Vista previa</span><span id="qcount"></span></h2>
+          <p id="preview-empty" class="empty">Sin preguntas</p>
           <div style="overflow:auto"><table class="qtable" id="qtable"></table></div>
         </div>
       </div>
     </section>
 
-    <!-- Paso 2: sala en vivo -->
     <section id="live" class="hidden">
       <div class="host-grid">
         <div>
           <div class="box">
-            <h2>Código de la sala</h2>
+            <h2>Código</h2>
             <div class="code-big" id="code"></div>
             <div class="share">
-              <input id="link" readonly aria-label="Enlace para entrar">
-              <button id="copy" class="btn">Copiar</button>
+              <input id="link" readonly aria-label="Enlace">
+              <button id="copy" class="btn btn-icon" aria-label="Copiar enlace"></button>
             </div>
-            <p class="small muted">Pega el enlace en el chat de Meet. Solo necesitan el código para entrar.</p>
-            <div class="field">Cerrar la sala a nuevas entradas<label class="switch"><input type="checkbox" id="lock"><span></span></label></div>
+            <div class="field" style="margin-top:8px">Cerrar entradas<label class="switch"><input type="checkbox" id="lock"><span></span></label></div>
           </div>
           <div class="box">
-            <h2>Participantes <span id="pcount" class="muted"></span></h2>
+            <h2><span>Participantes</span><span id="pcount"></span></h2>
             <ul class="plist" id="plist"></ul>
           </div>
           <div class="box">
             <h2>Ajustes</h2>
-            <div class="field">Permitir empujones<label class="switch"><input type="checkbox" id="push2"><span></span></label></div>
-            <div class="field">Pasar solas las preguntas<label class="switch"><input type="checkbox" id="auto2"><span></span></label></div>
-            <div class="field">Segundos por pregunta<input type="number" id="time2" min="5" max="60"></div>
+            <div class="seg" id="game-seg2">
+              <button data-game="piso">Piso que se cae</button>
+              <button data-game="muro">Muro que avanza</button>
+            </div>
+            <div class="field">Segundos<input type="number" id="time2" min="5" max="60"></div>
+            <div class="field">Empujones<label class="switch"><input type="checkbox" id="push2"><span></span></label></div>
+            <div class="field">Obstáculos<label class="switch"><input type="checkbox" id="obstacles2"><span></span></label></div>
+            <div class="field">Avance automático<label class="switch"><input type="checkbox" id="auto2"><span></span></label></div>
           </div>
         </div>
         <div>
-          <div class="stage">
+          <div class="stage" id="stagebox">
             <canvas id="stage"></canvas>
-            <div class="stage-q hidden" id="stage-q"></div>
-            <div class="stage-big" id="stage-big"></div>
-            <div class="stage-time hidden" id="stage-time"></div>
+            <div class="s-q hidden" id="stage-q"></div>
+            <div class="s-big" id="stage-big"></div>
+            <div class="s-time hidden" id="stage-time"></div>
+            <button class="btn btn-icon s-fs" id="fullscreen" aria-label="Pantalla completa"></button>
           </div>
           <div class="actions" id="actions"></div>
-          <div class="box" style="margin-top:14px">
-            <h2 id="qinfo-title">Pregunta</h2>
-            <div id="qinfo" class="muted">Cuando empiece la partida verás aquí la pregunta, la respuesta correcta y cuántas personas hay en cada losa.</div>
+          <div class="box">
+            <h2><span id="qinfo-title">Pregunta</span></h2>
+            <div id="qinfo" class="empty">—</div>
           </div>
           <div class="box hidden" id="new-bank">
-            <h2>Cargar otras preguntas</h2>
-            <label class="drop"><input type="file" id="file2" accept=".xlsx,.xls,.csv,.ods">Sube otro archivo de Excel para jugar de nuevo</label>
+            <h2>Otras preguntas</h2>
+            <label class="drop"><input type="file" id="file2" accept=".xlsx,.xls,.csv,.ods">Subir Excel</label>
           </div>
         </div>
       </div>
     </section>
   </main>
 
+  <div id="toast"></div>
   <script type="module" src="/js/host.js"></script>
 </body>
 </html>

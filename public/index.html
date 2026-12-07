@@ -3,101 +3,108 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#1b1446">
-  <title>MoonLut · Piso que se cae</title>
+  <meta name="theme-color" content="#0b0920">
+  <title>MoonLut</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
   <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
 </head>
 <body class="player">
-  <canvas id="game" aria-label="Plataforma del juego"></canvas>
+  <canvas id="game" aria-label="Juego"></canvas>
 
-  <!-- 1. Entrar con el código -->
-  <section id="screen-join" class="overlay">
-    <div class="card join-card">
-      <div class="brand"><span class="logo" data-logo></span><span>MoonLut</span></div>
-      <p class="game-name">Piso que se cae</p>
-      <label for="code" class="label">Escribe el código de tu sala</label>
-      <input id="code" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="ABCD" aria-describedby="join-error">
+  <header class="topbar">
+    <div class="brand"><span class="logo" data-logo></span><span>MoonLut</span></div>
+    <button id="mute" class="btn btn-icon" aria-label="Sonido"></button>
+  </header>
+
+  <section id="screen-join" class="screen">
+    <div class="join panel cut">
+      <h1><span data-logo></span>MoonLut</h1>
+      <input id="code" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" aria-label="Código de la sala">
       <button id="join" class="btn btn-big btn-moon">Entrar</button>
       <p id="join-error" class="error" role="alert"></p>
-      <p class="hint">No necesitas cuenta ni correo. Solo el código que te dieron en la llamada.</p>
     </div>
   </section>
 
-  <!-- 2. Personalizar personaje -->
-  <section id="screen-custom" class="overlay hidden">
-    <div id="cust-banner" class="banner hidden" role="status" aria-live="assertive"></div>
-    <div class="custom-layout">
-      <div class="preview-wrap">
-        <canvas id="preview" aria-label="Vista de tu personaje"></canvas>
-        <p class="hint small">Arrastra para girarlo</p>
+  <section id="screen-custom" class="screen hidden">
+    <div class="stagebox"><canvas id="preview" aria-label="Tu personaje"></canvas></div>
+    <aside class="sidebar">
+      <div class="row">
+        <input id="name" class="name-input" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Apodo">
+        <button id="dice" class="btn btn-icon" aria-label="Apodo al azar"></button>
       </div>
-      <div class="card custom-panel">
-        <label for="name" class="label">Tu apodo</label>
-        <div class="row">
-          <input id="name" maxlength="12" autocomplete="off" spellcheck="false">
-          <button id="dice" class="btn btn-icon" title="Apodo al azar" aria-label="Apodo al azar">🎲</button>
-        </div>
-        <div id="tabs" class="tabs" role="tablist"></div>
-        <div id="opts" class="opts" role="tabpanel"></div>
-        <button id="ready" class="btn btn-big btn-moon">¡Listo!</button>
-        <p id="lobby-status" class="hint"></p>
-      </div>
-    </div>
+      <div id="tabs" class="tabs" role="tablist"></div>
+      <div id="opts" class="opts" role="tabpanel"></div>
+      <div class="spacer"></div>
+      <button id="ready" class="btn btn-big btn-moon">Listo</button>
+      <p id="lobby-count" class="count"></p>
+    </aside>
   </section>
+  <div id="countdown" class="countdown hidden" role="status" aria-live="assertive"></div>
 
-  <!-- 3. Durante el juego -->
   <section id="hud" class="hidden">
-    <div id="me-chip" class="chip-me"><span id="me-name"></span><b id="me-score">0</b></div>
-    <button id="mute" class="btn btn-icon mute" aria-label="Silenciar sonidos">🔊</button>
+    <div class="me panel"><span class="nm" id="me-name"></span><span class="sc" id="me-score">0</span></div>
+    <div id="status" class="status panel hidden"></div>
 
-    <div id="qbar" class="qbar hidden">
-      <div class="qtop">
+    <div id="qcard" class="qcard panel cut on hidden">
+      <div class="qhead">
         <span id="qnum" class="qnum"></span>
-        <p id="qtext"></p>
-        <button id="speak" class="btn btn-icon" aria-label="Escuchar la pregunta" title="Escuchar la pregunta">🗣️</button>
-        <div class="timer" aria-live="off">
-          <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="track"/><circle id="timer-ring" cx="22" cy="22" r="19" class="ring"/></svg>
-          <span id="timer-num"></span>
-        </div>
+        <p id="qtext" class="qtext"></p>
+        <button id="speak" class="btn btn-icon speak" aria-label="Escuchar la pregunta"></button>
+        <span id="qtime" class="qtime"></span>
       </div>
       <div id="answers" class="answers"></div>
       <p id="explain" class="explain hidden"></p>
+      <div id="qbar" class="qbar"><i></i></div>
     </div>
 
-    <div id="big-msg" class="big-msg hidden" role="status" aria-live="assertive"></div>
-    <div id="scoreboard" class="panel-overlay hidden"></div>
-    <div id="podium" class="panel-overlay hidden"></div>
+    <aside class="side">
+      <div class="rank panel"><h3>Ranking</h3><ol id="rank"></ol></div>
+      <div id="feed" class="feed"></div>
+    </aside>
 
-    <div class="controls">
-      <div class="joystick" aria-label="Palanca para moverte"><div class="knob"></div></div>
-      <div class="emotes">
-        <button data-emote="0" aria-label="Saludar">👋</button>
-        <button data-emote="1" aria-label="Bailar">💃</button>
-        <button data-emote="2" aria-label="Aplaudir">👏</button>
-        <button data-emote="3" aria-label="Festejar">🎉</button>
+    <div id="flash-host"></div>
+
+    <div class="keys">
+      <div class="key">WASD<small>Mover</small></div>
+      <div class="key on" data-act="jump">Espacio<small>Saltar</small></div>
+      <div class="key on" data-act="push">E<small>Empujar</small></div>
+    </div>
+    <div class="emotes on">
+      <button data-emote="0"><b>1</b>Hola</button>
+      <button data-emote="1"><b>2</b>Baile</button>
+      <button data-emote="2"><b>3</b>Aplauso</button>
+      <button data-emote="3"><b>4</b>Festejo</button>
+    </div>
+
+    <div class="touch">
+      <div class="joystick on" aria-label="Mover"><div class="knob"></div></div>
+      <div class="emotes-touch on">
+        <button data-emote="0">Hola</button>
+        <button data-emote="1">Baile</button>
+        <button data-emote="3">Festejo</button>
       </div>
-      <div class="action-btns">
-        <button data-act="push" class="btn-round push" aria-label="Empujar">Empujar</button>
-        <button data-act="jump" class="btn-round jump" aria-label="Saltar">Saltar</button>
+      <div class="action-btns on">
+        <button data-act="push" class="btn-round push">Empujar</button>
+        <button data-act="jump" class="btn-round jump">Saltar</button>
       </div>
     </div>
-    <p class="tip" id="tip">Toca el piso para caminar · Joystick o flechas también funcionan</p>
+
+    <div id="scoreboard" class="overlay on hidden"></div>
+    <div id="podium" class="overlay on hidden"></div>
   </section>
 
-  <section id="screen-msg" class="overlay hidden">
-    <div class="card">
-      <div class="brand"><span class="logo" data-logo></span><span>MoonLut</span></div>
-      <p id="msg-text" class="msg-text"></p>
-      <a href="/" class="btn btn-big btn-moon">Volver a entrar</a>
+  <section id="screen-msg" class="screen hidden">
+    <div class="msg panel cut">
+      <p id="msg-text"></p>
+      <a href="/" class="btn btn-big btn-moon">Volver</a>
     </div>
   </section>
 
-  <div id="conn" class="conn hidden">Reconectando…</div>
+  <div id="conn" class="conn hidden">Reconectando</div>
 
   <script type="module" src="/js/player.js"></script>
 </body>
