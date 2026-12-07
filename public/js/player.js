@@ -34,7 +34,6 @@ const controls = new Controls({ view, net, root: $('#hud'), onEmote: emote });
 controls.setEnabled(false);
 controls.onPush = () => sound.play('pop');
 view.onEvent = onGameEvent;
-window.__moonlut = { view, state };
 
 function onStatus(s) {
   $('#conn').classList.toggle('hidden', s === 'open' || !state.me || state.kicked);
@@ -307,11 +306,10 @@ function onGameEvent(ev) {
   let line = null;
   if (ev.k === 'push') line = [el('b', {}, nameOf(ev.a)), ' empujó a ', el('b', {}, nameOf(ev.b))];
   else if (ev.k === 'bump') line = [el('b', {}, nameOf(ev.b)), ' salió volando'];
-  else if (ev.k === 'sweep') line = [el('b', {}, nameOf(ev.b)), ' fue barrido'];
   if (ev.b === state.me?.id && (ev.k === 'push' || ev.k === 'sweep' || ev.k === 'bump')) sound.play('pop');
   if (!line || !feed) return;
   feed.prepend(el('p', {}, ...line));
-  while (feed.children.length > 4) feed.lastChild.remove();
+  while (feed.children.length > 3) feed.lastChild.remove();
   setTimeout(() => feed.lastChild && feed.lastChild.remove(), 4200);
 }
 

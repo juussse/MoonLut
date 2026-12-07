@@ -2,14 +2,16 @@
 
 Plataforma de juegos educativos en línea para sesiones con infancias y juventudes. Funciona en el navegador del celular o la computadora, sin instalar nada y sin cuentas.
 
-## Primer juego: Piso que se cae
+## Juegos
 
-Una plataforma 3D con losas de colores. Aparece una pregunta, cada quien camina con su personaje a la losa de la respuesta correcta y, al acabar el tiempo, las losas incorrectas se caen.
+**Piso que se cae.** La plataforma se divide en zonas de respuesta y cada zona en losas pequeñas. Al acabar el tiempo caen las zonas incorrectas y también las losas agrietadas, aunque estén en la respuesta correcta. Obstáculos opcionales: barra giratoria (hay que saltarla) y resortes.
+
+**Muro que avanza.** Plataforma delgada y flotante. Un muro con una puerta por respuesta avanza hacia el grupo; al revelar, solo la puerta correcta queda abierta y el muro empuja al abismo a los demás.
 
 - **Quien dirige** abre `/anfitrion`, sube su banco de preguntas en Excel y obtiene un código de 4 letras.
 - **Participantes** entran a la página principal y escriben solo el código.
 - Antes de empezar personalizan su personaje (piel, playera, pantalón, sombrero, cara y apodo). Cuando quien dirige pulsa "Empezar partida", tienen **10 segundos** para terminar. Si alguien llega tarde, también tiene 10 segundos antes de entrar.
-- Los personajes **chocan entre sí** y se pueden **empujar** (botón "Empujar", tecla E o Shift). Quien dirige puede apagar los empujones.
+- Los personajes **chocan entre sí** y se pueden **empujar** (botón "Empujar" o tecla E) con 3 segundos de recarga. Quien dirige puede apagar los empujones.
 - Controles: tocar el piso para caminar hasta ahí, joystick en pantalla, flechas/WASD, espacio para saltar, 1-4 para gestos.
 - Modos: "Todos juegan" (quien cae vuelve en la siguiente) y "Último en pie".
 
