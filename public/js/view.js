@@ -67,7 +67,7 @@ export class GameView {
 
   setMyId(id) { this.myId = id; }
   shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a); }
-  get game() { return this.room?.settings?.game || 'piso'; }
+  get game() { return this.room?.arena || this.room?.settings?.game || 'piso'; }
 
   onRoom(room) {
     const prevPhase = this.room?.phase;
@@ -323,22 +323,22 @@ export class GameView {
       // pantalla de inicio: la cámara gira despacio alrededor de la plataforma
       this.orbit += dt * 0.12;
       look.set(0, 0, 0);
-      desired.set(Math.sin(this.orbit) * 19, 12, Math.cos(this.orbit) * 19);
+      desired.set(Math.sin(this.orbit) * 24, 14, Math.cos(this.orbit) * 24);
     } else if (me) {
       if (muro) {
         look.set(me.x * 0.35, 0.8, me.z - 4);
-        desired.set(look.x, portrait ? 17 : 10, me.z + (portrait ? 13 : 10));
+        desired.set(look.x, portrait ? 20 : 11, me.z + (portrait ? 15 : 11));
       } else {
         const f = portrait ? 0.25 : 0.5;
         look.set(me.x * f, 0.5, me.z * f + (portrait ? 1.2 : 0.4));
-        desired.set(look.x, portrait ? 23 : 12.5, look.z + (portrait ? 15 : 12.5));
+        desired.set(look.x, portrait ? 29 : 15, look.z + (portrait ? 18 : 15));
       }
     } else if (muro) {
       look.set(0, 0.5, -1);
-      desired.set(0, portrait ? 26 : 15, portrait ? 20 : 15);
+      desired.set(0, portrait ? 32 : 19, portrait ? 24 : 18);
     } else {
       look.set(0, 0, 0.5);
-      desired.set(Math.sin((t / 1000) * 0.08) * 2, portrait ? 25 : 16.5, portrait ? 19 : 16.5);
+      desired.set(Math.sin((t / 1000) * 0.08) * 2, portrait ? 31 : 20, portrait ? 23 : 20);
     }
     const k = Math.min(1, dt * 3);
     this.camera.position.lerp(desired, k);

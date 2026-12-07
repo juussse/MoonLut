@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SKIN_COLORS, CLOTH_COLORS, HATS, FACES } from '/shared/constants.js';
+import { SKIN_COLORS, CLOTH_COLORS, HATS, BACKS, FACES } from '/shared/constants.js';
 
 // Personaje de bloques con diseño propio de MoonLut.
 
@@ -88,59 +88,215 @@ function faceTexture(id) {
   return tex;
 }
 
+// ---------- complementos ----------
+const gold = () => new THREE.MeshLambertMaterial({ color: '#ffcf33', emissive: '#7a5200', emissiveIntensity: 0.35 });
+const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
+const darker = (c, k = 0.6) => new THREE.Color(c).multiplyScalar(k);
+
+// Sombreros: el grupo se coloca arriba de la cabeza (y = 0 es la coronilla; el centro de la cabeza está en y = -0.31)
 function buildHat(id, color) {
   const g = new THREE.Group();
   const m = mat(color);
   switch (id) {
-    case 'gorra': {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.35, 0.2, 16), m);
-      cap.position.y = 0.1;
-      const visor = new THREE.Mesh(box(0.56, 0.05, 0.3), m);
-      visor.position.set(0, 0.02, 0.36);
-      g.add(cap, visor);
+    case 'gorra': { // cachucha con visera, botón y parche
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), m);
+      dome.scale.set(1, 0.62, 1.05);
+      dome.position.y = -0.03;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.36), new THREE.MeshLambertMaterial({ color: darker(color, 0.75) }));
+      visor.position.set(0, -0.02, 0.42);
+      visor.rotation.x = 0.12;
+      const button = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshLambertMaterial({ color: darker(color, 0.6) }));
+      button.position.y = 0.2;
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.02), glow('#ffffff'));
+      patch.position.set(0, 0.08, 0.34);
+      patch.rotation.x = -0.45;
+      g.add(dome, visor, button, patch);
       break;
     }
-    case 'corona': {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 12, 1, true), m);
-      ring.material = mat(color);
-      ring.position.y = 0.08;
-      g.add(ring);
-      for (let i = 0; i < 6; i++) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 4), m);
-        const a = (i / 6) * Math.PI * 2;
-        spike.position.set(Math.sin(a) * 0.27, 0.24, Math.cos(a) * 0.27);
-        g.add(spike);
+    case 'corona': { // aro dorado, picos con bolitas y gemas
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.16, 16, 1, true), gold());
+      band.material.side = THREE.DoubleSide;
+      band.position.y = 0.06;
+      g.add(band);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 4), gold());
+        spike.position.set(Math.sin(a) * 0.3, 0.26, Math.cos(a) * 0.3);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), gold());
+        ball.position.set(Math.sin(a) * 0.3, 0.4, Math.cos(a) * 0.3);
+        g.add(spike, ball);
       }
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), mat('#ff5fa2'));
-      gem.position.set(0, 0.09, 0.31);
-      g.add(gem);
+      ['#ff3b6b', '#3d7bfd', '#2ecc71'].forEach((c, i) => {
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), glow(c));
+        const a = (i - 1) * 0.7;
+        gem.position.set(Math.sin(a) * 0.335, 0.06, Math.cos(a) * 0.335);
+        g.add(gem);
+      });
       break;
     }
-    case 'sombrero': {
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 20), m);
-      brim.position.y = 0.03;
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.3, 16), m);
-      top.position.y = 0.2;
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.07, 16), mat('#3a3a46'));
-      band.position.y = 0.09;
-      g.add(brim, top, band);
+    case 'vaquero': { // sombrero vaquero: ala curva, copa con hendidura y cinta
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.05, 24), m);
+      brim.scale.set(1, 1, 0.82);
+      brim.position.y = 0.02;
+      g.add(brim);
+      for (const sgn of [-1, 1]) {
+        const curl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.6), m);
+        curl.position.set(sgn * 0.6, 0.09, 0);
+        curl.rotation.z = sgn * 0.7;
+        g.add(curl);
+      }
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.33, 0.34, 12), m);
+      crown.position.y = 0.2;
+      const dent = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.42), new THREE.MeshLambertMaterial({ color: darker(color, 0.7) }));
+      dent.position.y = 0.37;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.07, 12), mat('#3a2a1e'));
+      band.position.y = 0.08;
+      g.add(crown, dent, band);
       break;
     }
-    case 'orejas': {
-      for (const s of [-1, 1]) {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 4), m);
-        ear.position.set(s * 0.2, 0.12, 0);
-        ear.rotation.y = Math.PI / 4;
-        g.add(ear);
+    case 'gato': { // orejas de gato con interior rosa
+      for (const sgn of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 3), m);
+        ear.position.set(sgn * 0.2, 0.12, -0.02);
+        ear.rotation.z = -sgn * 0.18;
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 3), glow('#ff9ec7'));
+        inner.position.set(sgn * 0.2, 0.1, 0.05);
+        inner.rotation.z = -sgn * 0.18;
+        g.add(ear, inner);
       }
       break;
     }
-    case 'antena': {
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 6), mat('#3a3a46'));
-      stick.position.y = 0.16;
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), m);
-      ball.position.y = 0.36;
-      g.add(stick, ball);
+    case 'antenas': { // dos antenas con luces
+      for (const sgn of [-1, 1]) {
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 6), mat('#2b2838'));
+        stalk.position.set(sgn * 0.14, 0.2, 0);
+        stalk.rotation.z = -sgn * 0.35;
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), glow(color));
+        bulb.position.set(sgn * 0.21, 0.42, 0);
+        bulb.userData.bob = sgn;
+        g.add(stalk, bulb);
+      }
+      break;
+    }
+    case 'audifonos': { // diadema y dos almohadillas a los lados
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.045, 6, 20, Math.PI), mat('#2b2838'));
+      band.position.y = -0.3;
+      g.add(band);
+      for (const sgn of [-1, 1]) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 16), m);
+        cup.rotation.z = Math.PI / 2;
+        cup.position.set(sgn * 0.37, -0.32, 0);
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.13, 12), glow('#ffffff'));
+        pad.rotation.z = Math.PI / 2;
+        pad.position.set(sgn * 0.39, -0.32, 0);
+        g.add(cup, pad);
+      }
+      break;
+    }
+    case 'gorro': { // gorro tejido con doblez y pompón
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.34, 0.3, 14), m);
+      body.position.y = 0.1;
+      const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 14), new THREE.MeshLambertMaterial({ color: darker(color, 0.78) }));
+      fold.position.y = -0.02;
+      const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), glow('#ffffff'));
+      pom.position.y = 0.32;
+      g.add(body, fold, pom);
+      break;
+    }
+    case 'casco': { // casco espacial: burbuja transparente y cuello
+      const glass = new THREE.Mesh(new THREE.SphereGeometry(0.52, 20, 14), new THREE.MeshLambertMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.28, depthWrite: false }));
+      glass.position.y = -0.31;
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 8, 20), m);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = -0.66;
+      const light = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.06), glow('#ffd84d'));
+      light.position.set(0, 0.16, 0.38);
+      g.add(glass, collar, light);
+      break;
+    }
+    case 'mono': { // moño de lado
+      const bow = new THREE.Group();
+      for (const sgn of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 4), m);
+        wing.rotation.z = sgn * Math.PI / 2;
+        wing.position.x = sgn * 0.13;
+        bow.add(wing);
+      }
+      const knot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), new THREE.MeshLambertMaterial({ color: darker(color, 0.75) }));
+      bow.add(knot);
+      bow.position.set(0.18, 0.03, 0.05);
+      bow.rotation.z = 0.3;
+      g.add(bow);
+      break;
+    }
+  }
+  return g;
+}
+
+// Complementos de espalda (se pegan atrás del torso)
+function buildBack(id, color) {
+  const g = new THREE.Group();
+  const m = mat(color);
+  switch (id) {
+    case 'mochila': {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.64, 0.28), m);
+      bag.position.set(0, 1.1, -0.36);
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.26, 0.08), new THREE.MeshLambertMaterial({ color: darker(color, 0.75) }));
+      pocket.position.set(0, 0.95, -0.53);
+      const zip = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.02), glow('#ffd84d'));
+      zip.position.set(0, 1.09, -0.575);
+      for (const sgn of [-1, 1]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.5), mat('#2b2838'));
+        strap.position.set(sgn * 0.22, 1.47, -0.05);
+        g.add(strap);
+      }
+      g.add(bag, pocket, zip);
+      break;
+    }
+    case 'capa': {
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 1.46, -0.25);
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.15, 0.04), m);
+      cape.position.y = -0.575;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.05), gold());
+      trim.position.y = -1.13;
+      pivot.add(cape, trim);
+      pivot.userData.cape = true;
+      g.add(pivot);
+      break;
+    }
+    case 'alas': {
+      for (const sgn of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(sgn * 0.15, 1.3, -0.26);
+        for (let k = 0; k < 3; k++) {
+          const feather = new THREE.Mesh(new THREE.BoxGeometry(0.62 - k * 0.14, 0.14, 0.04), k ? glow('#ffffff') : m);
+          feather.position.set(sgn * (0.33 - k * 0.04), 0.16 - k * 0.15, -0.02 * k);
+          feather.rotation.z = sgn * (0.35 + k * 0.12);
+          pivot.add(feather);
+        }
+        pivot.userData.wing = sgn;
+        g.add(pivot);
+      }
+      break;
+    }
+    case 'cohete': {
+      for (const sgn of [-1, 1]) {
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.58, 12), m);
+        tank.position.set(sgn * 0.17, 1.12, -0.36);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.18, 12), mat('#d9d4ee'));
+        cap.position.set(sgn * 0.17, 1.5, -0.36);
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.1, 10), mat('#2b2838'));
+        nozzle.position.set(sgn * 0.17, 0.78, -0.36);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 8), glow('#ff8a2a'));
+        flame.rotation.x = Math.PI;
+        flame.position.set(sgn * 0.17, 0.58, -0.36);
+        flame.userData.flame = true;
+        g.add(tank, cap, nozzle, flame);
+      }
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.06), mat('#2b2838'));
+      plate.position.set(0, 1.12, -0.25);
+      g.add(plate);
       break;
     }
   }
@@ -207,7 +363,8 @@ export class Avatar {
     this.hatSlot = new THREE.Group(); this.hatSlot.position.y = 0.62;
     this.headG.add(this.head, this.face, this.hatSlot);
 
-    this.body.add(this.hipL, this.hipR, this.torso, this.shL, this.shR, this.headG);
+    this.backSlot = new THREE.Group();
+    this.body.add(this.hipL, this.hipR, this.torso, this.shL, this.shR, this.headG, this.backSlot);
 
     this.shadow = new THREE.Mesh(shadowGeo, shadowMat);
     this.shadow.rotation.x = -Math.PI / 2;
@@ -244,6 +401,12 @@ export class Avatar {
     this.hatSlot.clear();
     const hat = (HATS[look.hat] || HATS[0]).id;
     if (hat !== 'nada') this.hatSlot.add(buildHat(hat, CLOTH_COLORS[look.hatColor] || '#ffd84d'));
+    this.backSlot.clear();
+    const back = (BACKS[look.back] || BACKS[0]).id;
+    if (back !== 'nada') this.backSlot.add(buildBack(back, CLOTH_COLORS[look.backColor] || '#3d7bfd'));
+    this.capes = []; this.wings = []; this.flames = []; this.bulbs = [];
+    this.backSlot.traverse((o) => { if (o.userData.cape) this.capes.push(o); if (o.userData.wing) this.wings.push(o); if (o.userData.flame) this.flames.push(o); });
+    this.hatSlot.traverse((o) => { if (o.userData.bob) this.bulbs.push(o); });
   }
 
   setName(name) {
@@ -285,6 +448,11 @@ export class Avatar {
     this.shL.rotation.z = armLz; this.shR.rotation.z = armRz;
     this.body.position.y = bob;
     this.body.rotation.z = spin * 0.15;
+    // complementos animados
+    for (const c of this.capes || []) c.rotation.x = -(moving ? 0.45 + Math.sin(t * 14) * 0.08 : 0.08 + Math.sin(t * 2) * 0.03) - (air ? 0.4 : 0);
+    for (const w of this.wings || []) w.rotation.y = w.userData.wing * (air ? 0.6 + Math.sin(t * 18) * 0.5 : 0.2 + Math.sin(t * 3) * 0.12);
+    for (const f of this.flames || []) { const k = air ? 1.6 : 0.5; f.scale.set(1, k * (0.8 + Math.random() * 0.4), 1); }
+    for (const b of this.bulbs || []) b.position.y = 0.42 + Math.sin(t * 4 + b.userData.bob) * 0.03;
     // se aplasta un poquito al caer al piso
     if (this.squash > 0) this.squash = Math.max(0, this.squash - dt * 5);
     const sq = Math.sin(this.squash * Math.PI) * 0.18;

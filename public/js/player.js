@@ -3,7 +3,7 @@ import { GameView } from './view.js';
 import { Controls } from './controls.js';
 import { Preview } from './preview.js';
 import { $, $$, el, toast, shapeSVG, sound, speak, confetti, MOON_LOGO, ICONS } from './ui.js';
-import { SKIN_COLORS, CLOTH_COLORS, HATS, FACES, TILE_STYLES, ANIMALS, EMOTES, MAX_NAME_LEN, CUSTOMIZE_SECONDS, randomLook } from '/shared/constants.js';
+import { SKIN_COLORS, CLOTH_COLORS, HATS, BACKS, FACES, TILE_STYLES, ANIMALS, EMOTES, MAX_NAME_LEN, CUSTOMIZE_SECONDS, randomLook } from '/shared/constants.js';
 
 $$('[data-logo]').forEach((e) => { e.innerHTML = MOON_LOGO; });
 $('#dice').innerHTML = ICONS.dice;
@@ -128,7 +128,7 @@ const nameOf = (id) => state.room?.players.find((p) => p.id === id)?.name || '';
 // ---------- personalización ----------
 const TABS = [
   { id: 'skin', label: 'Piel' }, { id: 'shirt', label: 'Playera' }, { id: 'pants', label: 'Pantalón' },
-  { id: 'hat', label: 'Sombrero' }, { id: 'face', label: 'Cara' },
+  { id: 'hat', label: 'Cabeza' }, { id: 'back', label: 'Espalda' }, { id: 'face', label: 'Cara' },
 ];
 let activeTab = 'skin';
 let customTimer = null;
@@ -175,6 +175,7 @@ function renderOptions() {
   else if (activeTab === 'shirt') content = [swatches(CLOTH_COLORS, 'shirt')];
   else if (activeTab === 'pants') content = [swatches(CLOTH_COLORS, 'pants')];
   else if (activeTab === 'hat') content = [choices(HATS, 'hat'), L.hat > 0 ? swatches(CLOTH_COLORS, 'hatColor') : null];
+  else if (activeTab === 'back') content = [choices(BACKS, 'back'), L.back > 0 ? swatches(CLOTH_COLORS, 'backColor') : null];
   else content = [choices(FACES, 'face')];
   $('#opts').replaceChildren(...content.filter(Boolean));
 }
@@ -252,10 +253,11 @@ function onPhaseChange(r, p, prev) {
   if (r.phase === 'reveal' && r.reveal) {
     const gain = r.reveal.gains[p.id];
     if (gain > 0) { flash(`+${gain}`, 'good', 'Correcto'); sound.play('good'); }
-    else if (gain === 0) { flash('Casi', 'bad'); setTimeout(() => sound.play('fall'), r.settings.game === 'piso' ? 1000 : 400); }
+    else if (gain === 0) { flash('Casi', 'bad'); setTimeout(() => sound.play('fall'), r.arena === 'piso' ? 1000 : 400); }
   }
   if (r.phase === 'results' && p.eliminated) flash('Espectador', 'info');
-  if (r.phase === 'waiting' && (prev === 'starting' || prev === 'lobby' || prev === null)) flash(r.settings.game === 'muro' ? 'Muro que avanza' : 'Piso que se cae', 'info');
+  const arenaName = r.arena === 'muro' ? 'Muro que avanza' : 'Piso que se cae';
+  if (r.arena !== state.lastArena && ['waiting', 'question'].includes(r.phase)) { flash(arenaName, 'info'); state.lastArena = r.arena; }
   if (r.phase === 'podium') renderPodium(r);
 }
 

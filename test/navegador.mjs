@@ -50,7 +50,7 @@ check('3 participantes entran solo con el código', players.length === 3);
 const p1 = players[0];
 await p1.fill('#name', 'Luna');
 await p1.press('#name', 'Enter');
-await p1.click('.tab:has-text("Sombrero")');
+await p1.click('.tab:has-text("Cabeza")');
 await p1.click('.choice:has-text("Corona")');
 await p1.click('.tab:has-text("Cara")');
 await p1.click('.choice:has-text("Gatito")');

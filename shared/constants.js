@@ -12,7 +12,7 @@ export const MAX_EXPLANATION_LEN = 160;
 export const MAX_NAME_LEN = 12;
 
 // Plataforma: cuadrado de 2 * HALF de lado, centrado en el origen.
-export const ARENA_HALF = 7;
+export const ARENA_HALF = 9; // plataforma de 18 x 18 para 12-15 personas
 export const PLAYER_RADIUS = 0.45;
 
 // Física (unidades por segundo)
@@ -39,9 +39,20 @@ export const HATS = [
   { id: 'nada', label: 'Nada' },
   { id: 'gorra', label: 'Gorra' },
   { id: 'corona', label: 'Corona' },
-  { id: 'sombrero', label: 'Sombrero' },
-  { id: 'orejas', label: 'Orejas' },
-  { id: 'antena', label: 'Antena' },
+  { id: 'vaquero', label: 'Vaquero' },
+  { id: 'gato', label: 'Orejas de gato' },
+  { id: 'antenas', label: 'Antenas' },
+  { id: 'audifonos', label: 'Audífonos' },
+  { id: 'gorro', label: 'Gorro' },
+  { id: 'casco', label: 'Casco espacial' },
+  { id: 'mono', label: 'Moño' },
+];
+export const BACKS = [
+  { id: 'nada', label: 'Nada' },
+  { id: 'mochila', label: 'Mochila' },
+  { id: 'capa', label: 'Capa' },
+  { id: 'alas', label: 'Alas' },
+  { id: 'cohete', label: 'Cohete' },
 ];
 export const FACES = [
   { id: 'feliz', label: 'Feliz' },
@@ -72,6 +83,8 @@ export function randomLook() {
     hat: r(HATS.length),
     hatColor: r(CLOTH_COLORS.length),
     face: r(FACES.length),
+    back: 0,
+    backColor: r(CLOTH_COLORS.length),
   };
 }
 
@@ -108,7 +121,7 @@ export function tileRects(n) {
 // ---------- Losas pequeñas ----------
 // Cada zona de respuesta se divide en losas de ~2.3 unidades. En cada pregunta algunas losas
 // salen agrietadas: aunque estén en la respuesta correcta, se caen.
-export const SUB_SIZE = 2.33;
+export const SUB_SIZE = 2.25;
 const subCache = new Map();
 export function subTiles(n) {
   if (subCache.has(n)) return subCache.get(n);
@@ -141,11 +154,11 @@ export function subIndexAt(x, z, n) {
 }
 
 // ---------- Obstáculos ----------
-export const SWEEPER = { length: 6.3, radius: 0.28, speed: 0.62, top: 0.75 }; // barra giratoria: sáltala
+export const SWEEPER = { length: 8.3, radius: 0.28, speed: 0.55, top: 0.75 }; // barra giratoria: sáltala
 export const POSTS = [{ x: 0, z: 0, r: 0.55 }]; // poste central de la barra
 export const BUMPERS = [ // resortes: te lanzan por el aire
-  { x: 0, z: -5.25, r: 0.65 }, { x: 0, z: 5.25, r: 0.65 },
-  { x: -5.25, z: 0, r: 0.65 }, { x: 5.25, z: 0, r: 0.65 },
+  { x: 0, z: -6.75, r: 0.7 }, { x: 0, z: 6.75, r: 0.7 },
+  { x: -6.75, z: 0, r: 0.7 }, { x: 6.75, z: 0, r: 0.7 },
 ];
 export const BUMPER_FORCE = 7.5;
 
@@ -153,21 +166,21 @@ export const BUMPER_FORCE = 7.5;
 // Plataforma delgada y flotante. Un muro con puertas avanza hacia el grupo; al acabar el tiempo
 // solo la puerta de la respuesta correcta queda abierta y el muro empuja al abismo a los demás.
 export const MURO = {
-  halfW: 6, // ancho de la plataforma: x entre -6 y 6
-  zFront: -10, // orilla lejana (con barandal)
-  zBack: 8, // orilla del abismo (sin barandal)
+  halfW: 8, // ancho de la plataforma: x entre -8 y 8
+  zFront: -12, // orilla lejana (con barandal)
+  zBack: 10, // orilla del abismo (sin barandal)
   wallHalf: 0.35, // medio grosor del muro
   wallHeight: 3.2,
-  doorW: 2.2,
-  startZ: -9.2, // donde espera el muro
-  stopZ: -1.2, // hasta donde llega mientras corre el tiempo
-  sweepSpeed: 5.2, // velocidad al revelar la respuesta
-  spawnZ: 4,
+  doorW: 2.8,
+  startZ: -11.2, // donde espera el muro
+  stopZ: -1.5, // hasta donde llega mientras corre el tiempo
+  sweepSpeed: 6, // velocidad al revelar la respuesta
+  spawnZ: 5,
 };
 export function doorCenters(n) {
-  if (n === 2) return [-2.8, 2.8];
-  if (n === 3) return [-4, 0, 4];
-  return [-4.5, -1.5, 1.5, 4.5];
+  if (n === 2) return [-4, 4];
+  if (n === 3) return [-5.3, 0, 5.3];
+  return [-6, -2, 2, 6];
 }
 export function laneAt(x, n) {
   const c = doorCenters(n);

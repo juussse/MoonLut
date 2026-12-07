@@ -1,7 +1,7 @@
 // Prueba de extremo a extremo: un anfitrión y 15 participantes simulados.
 // Uso: inicia el servidor (npm start) y en otra terminal: npm test
 import WebSocket from 'ws';
-import { subTiles, doorCenters } from '../shared/constants.js';
+import { subTiles, doorCenters, BUMPERS } from '../shared/constants.js';
 
 const URL = process.env.URL || 'ws://localhost:3000/ws';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -197,7 +197,7 @@ h2.send({ t: 'host', cmd: 'start' });
 await sleep(11000);
 const sw1 = h2.snap.sw; await sleep(1000); const sw2 = h2.snap.sw;
 check('La barra giratoria se mueve', sw1 !== sw2, `(${sw1} → ${sw2})`);
-ob.send({ t: 'in', mx: 0, mz: 0, jc: 0, pc: 0, ts: 1, tg: [5.25, 0.01] });
+ob.send({ t: 'in', mx: 0, mz: 0, jc: 0, pc: 0, ts: 1, tg: [BUMPERS[3].x, BUMPERS[3].z + 0.01] });
 const bumped = await h2.wait((m) => m.t === 's' && m.ev?.some((e) => e.k === 'bump' && e.b === obj.id), 6000);
 check('Pisar un resorte te lanza por el aire', !!bumped);
 const sweepHit = await h2.wait((m) => m.t === 's' && m.ev?.some((e) => e.k === 'sweep'), 14000);
@@ -228,6 +228,23 @@ const fellWrong = [mb[2], mb[3]].every((c) => st(c).some((x) => x[5] & 8));
 const keptRight = [mb[0], mb[1]].every((c) => !st(c).some((x) => x[5] & 8));
 check('El muro empuja al abismo a quien eligió otra puerta', fellWrong);
 check('Quien eligió la puerta correcta pasa y no cae', keptRight);
+
+// Escenario por pregunta (columna Escenario del Excel)
+const h4 = client(); await h4.open;
+h4.send({ t: 'host_create', questions: [
+  { text: 'Uno', options: ['a', 'b'], correct: 0, time: 5, game: 'muro' },
+  { text: 'Dos', options: ['a', 'b'], correct: 0, time: 5, game: 'piso' },
+], settings: { game: 'piso', obstacles: false } });
+const ok4 = await h4.wait((m) => m.t === 'host_ok');
+const e1 = client(); await e1.open; e1.send({ t: 'join', code: ok4.code }); await e1.wait((m) => m.t === 'joined');
+h4.send({ t: 'host', cmd: 'start' });
+await sleep(11000);
+check('La primera pregunta abre con su escenario (muro)', h4.room.arena === 'muro');
+h4.send({ t: 'host', cmd: 'next' });
+await sleep(300);
+h4.send({ t: 'host', cmd: 'endTime' });
+await sleep(3500 + 5300);
+check('Al terminar, cambia al escenario de la siguiente (piso)', h4.room.arena === 'piso' && h4.room.phase === 'waiting');
 
 const fails = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - fails}/${results.length} pruebas pasaron`);

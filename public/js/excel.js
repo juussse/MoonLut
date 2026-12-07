@@ -14,12 +14,22 @@ function headerIndex(row) {
     else if (h.includes('correct')) idx.correct = i;
     else if (h.includes('tiempo') || h.includes('segundo')) idx.time = i;
     else if (h.includes('explica') || h.includes('retroaliment') || h.includes('nota')) idx.explanation = i;
+    else if (h.includes('escenario') || h.includes('juego') || h.includes('modo')) idx.game = i;
     else {
       const m = h.match(/^(?:opcion|respuesta|resp|op)?\s*([abcd1-4])$/);
       if (m) { const k = 'abcd1234'.indexOf(m[1]) % 4; if (idx['o' + k] === undefined) idx['o' + k] = i; }
     }
   });
   return idx;
+}
+
+// "Muro", "Muro que avanza" → muro · "Piso", "Losas", "Piso que se cae" → piso · vacío → el del panel
+function gameOf(v) {
+  const g = norm(v);
+  if (!g) return '';
+  if (g.includes('muro') || g.includes('pared') || g.includes('puerta')) return 'muro';
+  if (g.includes('piso') || g.includes('losa') || g.includes('suelo')) return 'piso';
+  return '';
 }
 
 export async function readQuestionFile(file) {
@@ -43,8 +53,8 @@ export function parseRows(rows) {
     if (h.text !== undefined && h.o0 !== undefined) { idx = h; start = r + 1; break; }
   }
   if (!idx) {
-    idx = { text: 0, o0: 1, o1: 2, o2: 3, o3: 4, correct: 5, time: 6, explanation: 7 };
-    warnings.push('No encontré los títulos de las columnas; usé el orden Pregunta, A, B, C, D, Correcta, Tiempo, Explicación.');
+    idx = { text: 0, o0: 1, o1: 2, o2: 3, o3: 4, correct: 5, time: 6, explanation: 7, game: 8 };
+    warnings.push('Sin títulos de columnas: se usó el orden Pregunta, A, B, C, D, Correcta, Tiempo, Explicación, Escenario.');
   }
   for (let r = start; r < rows.length; r++) {
     const row = rows[r];
@@ -75,6 +85,7 @@ export function parseRows(rows) {
       correct,
       time,
       explanation: idx.explanation !== undefined ? clean(row[idx.explanation]).slice(0, 160) : '',
+      game: gameOf(idx.game !== undefined ? row[idx.game] : ''),
     });
   }
   if (questions.length > MAX_QUESTIONS) {

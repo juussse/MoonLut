@@ -90,7 +90,7 @@ const glowTex = canvasTex(128, 128, (g, W) => {
 });
 
 // Cartel flotante (rectángulo recto) con la respuesta
-export function makeSign(text, style, scale = 4.2) {
+export function makeSign(text, style, scale = 5) {
   const W = 560;
   const probe = document.createElement('canvas').getContext('2d');
   const font = `600 44px ${FONT}`;
@@ -203,7 +203,7 @@ export class World {
     const grassMat = lam('#7ad69a', { flatShading: true });
     const trunkMat = lam('#6b4a3a');
     const leafMats = [lam('#3fbf7f', { flatShading: true }), lam('#2fa3a3', { flatShading: true }), lam('#9be37a', { flatShading: true })];
-    const spots = [[-27, -5, -18], [28, -7, -14], [-32, -9, 12], [26, -4, 22], [0, -11, -36], [38, -13, 2], [-40, -7, -30]];
+    const spots = [[-33, -5, -22], [34, -7, -17], [-38, -9, 14], [31, -4, 27], [0, -11, -42], [45, -13, 2], [-46, -7, -34]];
     for (const [x, y, z] of spots.slice(0, this.low ? 4 : spots.length)) {
       const isl = new THREE.Group();
       const s = 1.4 + Math.random() * 1.6;
@@ -233,7 +233,7 @@ export class World {
     const crysMat = new THREE.MeshLambertMaterial({ color: '#8fd1ff', emissive: '#3a6cff', emissiveIntensity: 0.5, flatShading: true });
     for (let i = 0; i < (this.low ? 4 : 9); i++) {
       const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35 + Math.random() * 0.3), crysMat);
-      const a = (i / 9) * Math.PI * 2, r = 12 + Math.random() * 5;
+      const a = (i / 9) * Math.PI * 2, r = 15 + Math.random() * 6;
       c.position.set(Math.cos(a) * r, 1 + Math.random() * 4, Math.sin(a) * r);
       c.userData = { base: c.position.y, ph: Math.random() * 6 };
       scene.add(c);
@@ -390,7 +390,7 @@ export class World {
       rects.forEach((r, q) => {
         if (!options[q]) return;
         const sign = makeSign(options[q], TILE_STYLES[q]);
-        sign.position.set((r.x0 + r.x1) / 2, 3.5, (r.z0 + r.z1) / 2);
+        sign.position.set((r.x0 + r.x1) / 2, 4, (r.z0 + r.z1) / 2);
         this.signsGroup.add(sign);
       });
     }
@@ -496,7 +496,7 @@ export class World {
       this.wall.add(shutter);
       let sign = null;
       if (options && options[i]) {
-        sign = makeSign(options[i], style, 2.9);
+        sign = makeSign(options[i], style, 3.4);
         sign.position.set(c, wallHeight + 1.1, 0);
         this.wall.add(sign);
         const lane = new THREE.Mesh(new THREE.PlaneGeometry(doorW - 0.3, MURO.zBack - MURO.stopZ - 0.8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false }));
@@ -606,7 +606,7 @@ export class World {
       }
     }
     for (const s of this.signsGroup.children) {
-      s.position.y = 3.5 + Math.sin(this.t * 2 + s.position.x) * 0.08;
+      s.position.y = 4 + Math.sin(this.t * 2 + s.position.x) * 0.08;
       if (R && since > 0) s.material.opacity = Math.max(0.15, 1 - since / 700);
     }
   }

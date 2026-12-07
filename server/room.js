@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import {
   MAX_PLAYERS, CUSTOMIZE_SECONDS, DEFAULT_QUESTION_SECONDS, MIN_QUESTION_SECONDS, MAX_QUESTION_SECONDS,
   ARENA_HALF, PLAYER_RADIUS, MOVE_SPEED, JUMP_SPEED, GRAVITY, PUSH_RANGE, PUSH_STRENGTH, PUSH_COOLDOWN_MS,
-  KNOCK_FRICTION, REVEAL_MS, RESULTS_MS, AUTO_NEXT_MS, SKIN_COLORS, CLOTH_COLORS, HATS, FACES, EMOTES,
+  KNOCK_FRICTION, REVEAL_MS, RESULTS_MS, AUTO_NEXT_MS, SKIN_COLORS, CLOTH_COLORS, HATS, BACKS, FACES, EMOTES,
   randomLook, tileAt, subTiles, subIndexAt, SWEEPER, POSTS, BUMPERS, BUMPER_FORCE, MURO, doorCenters, laneAt,
 } from '../shared/constants.js';
 import { cleanName, randomName } from './names.js';
@@ -48,6 +48,7 @@ export class Room {
     this.sweepA = 0;
     this.wallZ = MURO.startZ;
     this.cracked = [];
+    this.arena = this.settings.game; // escenario actual (puede cambiar en cada pregunta)
   }
 
   // ---------- utilidades de envío ----------
@@ -127,16 +128,16 @@ export class Room {
   }
 
   spawn(p, i, n) {
-    if (this.settings.game === 'muro') {
-      const cols = 6;
-      p.x = -5 + (i % cols) * 2 + (Math.floor(i / cols) % 2) * 0.8;
+    if (this.arena === 'muro') {
+      const cols = 7;
+      p.x = -6 + (i % cols) * 2 + (Math.floor(i / cols) % 2) * 0.8;
       p.z = MURO.spawnZ - Math.floor(i / cols) * 1.3;
       p.y = 3; p.vy = 0; p.kx = 0; p.kz = 0;
       p.falling = false; p.fallAt = 0; p.hidden = false; p.hasTarget = false; p.inArena = true; p.tile = -1;
       return;
     }
     const ang = (i / Math.max(1, n)) * Math.PI * 2;
-    const rad = 1.8 + (i % 3) * 1.1;
+    const rad = 2.2 + (i % 3) * 1.5;
     p.x = Math.cos(ang) * rad;
     p.z = Math.sin(ang) * rad;
     p.y = 3; // aparece cayendo suavemente sobre la plataforma
@@ -193,6 +194,8 @@ export class Room {
         if (ok(L.hat, HATS.length)) look.hat = L.hat;
         if (ok(L.hatColor, CLOTH_COLORS.length)) look.hatColor = L.hatColor;
         if (ok(L.face, FACES.length)) look.face = L.face;
+        if (ok(L.back, BACKS.length)) look.back = L.back;
+        if (ok(L.backColor, CLOTH_COLORS.length)) look.backColor = L.backColor;
         p.look = look;
         if (typeof msg.name === 'string' && msg.name !== p.name) {
           const n = cleanName(msg.name);
@@ -244,6 +247,7 @@ export class Room {
         if (this.phase !== 'podium') return;
         for (const pl of this.players.values()) { pl.score = 0; pl.streak = 0; pl.eliminated = false; pl.lastGain = 0; }
         this.qIndex = -1;
+        this.arena = this.gameFor(this.questions[0]);
         this.respawnAll();
         this.setPhase('waiting', this.settings.autoNext ? now + AUTO_NEXT_MS : 0);
         break;
@@ -278,6 +282,7 @@ export class Room {
         if (this.phase === 'lobby' && (s.mode === 'todos' || s.mode === 'ultimo')) this.settings.mode = s.mode;
         if ((this.phase === 'lobby' || this.phase === 'podium') && (s.game === 'piso' || s.game === 'muro') && s.game !== this.settings.game) {
           this.settings.game = s.game;
+          this.arena = this.gameFor(this.questions[0]);
           if (this.phase === 'podium') this.respawnAll();
         }
         this.dirty = true;
@@ -294,6 +299,20 @@ export class Room {
         break;
       }
     }
+  }
+
+  // ---------- escenario ----------
+  gameFor(q) { return q?.game || this.settings.game; }
+
+  // Cambia de escenario y acomoda a todo el grupo en el nuevo
+  setArena(game) {
+    if (game === this.arena) return false;
+    this.arena = game;
+    this.wallZ = MURO.startZ;
+    const list = [...this.players.values()].filter((p) => p.inArena && !p.eliminated);
+    list.forEach((p, i) => this.spawn(p, i, list.length));
+    this.dirty = true;
+    return true;
   }
 
   // ---------- fases ----------
@@ -313,10 +332,11 @@ export class Room {
     if (this.qIndex >= this.questions.length - 1) return this.toPodium(now);
     this.qIndex++;
     const q = this.question;
+    this.setArena(this.gameFor(q));
     const secs = q.time || this.settings.defaultTime;
     this.qStart = now;
     this.reveal = null;
-    this.cracked = this.settings.game === 'piso' ? this.makeCracked(q.options.length) : [];
+    this.cracked = this.arena === 'piso' ? this.makeCracked(q.options.length) : [];
     this.wallZ = MURO.startZ;
     for (const p of this.players.values()) { p.tile = -1; p.tileSince = now; p.lastGain = 0; }
     this.setPhase('question', now + secs * 1000);
@@ -349,7 +369,7 @@ export class Room {
     const losers = [];
     const subs = subTiles(n);
     const cracked = new Set(this.cracked);
-    const muro = this.settings.game === 'muro';
+    const muro = this.arena === 'muro';
     const door = doorCenters(n)[q.correct];
     for (const p of active) {
       const k = muro ? -1 : subIndexAt(p.x, p.z, n);
@@ -392,7 +412,9 @@ export class Room {
   afterResults(now) {
     // se reconstruye la plataforma y reaparece quien cayó
     const list = [...this.players.values()].filter((p) => p.inArena && !p.eliminated);
-    list.forEach((p, i) => { if (p.falling || p.hidden) this.spawn(p, i, list.length); });
+    const next = this.questions[this.qIndex + 1];
+    // si la siguiente pregunta usa otro escenario, todo el grupo pasa al nuevo
+    if (!(next && this.setArena(this.gameFor(next)))) list.forEach((p, i) => { if (p.falling || p.hidden) this.spawn(p, i, list.length); });
     const remaining = list.length;
     const total = [...this.players.values()].filter((p) => p.inArena).length;
     if (this.qIndex >= this.questions.length - 1 || (this.settings.mode === 'ultimo' && total > 1 && remaining <= 1)) {
@@ -419,6 +441,7 @@ export class Room {
     if (this.phaseEndsAt && now >= this.phaseEndsAt) {
       switch (this.phase) {
         case 'starting':
+          this.arena = this.gameFor(this.questions[0]);
           [...this.players.values()].forEach((p, i, arr) => { p.customUntil = 0; this.spawn(p, i, arr.length); });
           this.setPhase('waiting', this.settings.autoNext ? now + AUTO_NEXT_MS : 0);
           break;
@@ -455,16 +478,16 @@ export class Room {
 
   holesAt(now) {
     // losas que ya cayeron (durante la revelación)
-    if (this.settings.game !== 'piso' || this.phase !== 'reveal' || !this.reveal || now < this.reveal.at + FALL_DELAY_MS) return null;
+    if (this.arena !== 'piso' || this.phase !== 'reveal' || !this.reveal || now < this.reveal.at + FALL_DELAY_MS) return null;
     return this.reveal.holes;
   }
 
   sweeperActive() {
-    return this.settings.game === 'piso' && this.settings.obstacles && (this.phase === 'waiting' || this.phase === 'question');
+    return this.arena === 'piso' && this.settings.obstacles && (this.phase === 'waiting' || this.phase === 'question');
   }
 
   updateWall(now) {
-    if (this.settings.game !== 'muro') return;
+    if (this.arena !== 'muro') return;
     if (this.phase === 'question' && this.question) {
       const dur = (this.question.time || this.settings.defaultTime) * 1000;
       const k = clamp((now - this.qStart) / dur, 0, 1);
@@ -542,7 +565,7 @@ export class Room {
     const n = this.question ? this.question.options.length : 4;
     if (this.sweeperActive()) this.sweepA = (this.sweepA + SWEEPER.speed * dt) % (Math.PI * 2);
     this.updateWall(now);
-    const muro = this.settings.game === 'muro';
+    const muro = this.arena === 'muro';
     const holes = this.holesAt(now);
     const lim = ARENA_HALF - PLAYER_RADIUS;
     const bodies = [];
@@ -679,7 +702,7 @@ export class Room {
     }
     const ev = this.events;
     this.events = [];
-    return { t: 's', n: now, p: list, sw: r2(this.sweepA), wz: this.settings.game === 'muro' ? r2(this.wallZ) : undefined, ev: ev.length ? ev : undefined };
+    return { t: 's', n: now, p: list, sw: r2(this.sweepA), wz: this.arena === 'muro' ? r2(this.wallZ) : undefined, ev: ev.length ? ev : undefined };
   }
 
   publicQuestion() {
@@ -698,14 +721,14 @@ export class Room {
       t: 'room', now, code: this.code, phase: this.phase, endsAt: this.phaseEndsAt,
       qIndex: this.qIndex, qTotal: this.questions.length, question: this.publicQuestion(),
       reveal: this.phase === 'reveal' || this.phase === 'results' ? this.reveal : null,
-      players, settings: this.settings, locked: this.locked,
+      players, settings: this.settings, locked: this.locked, arena: this.arena,
     };
     if (forHost) {
       base.questions = this.questions;
       if (this.phase === 'question' && this.question) {
         const n = this.question.options.length;
         const counts = new Array(n).fill(0);
-        for (const p of this.activePlayers()) if (!p.falling) counts[this.settings.game === 'muro' ? laneAt(p.x, n) : tileAt(p.x, p.z, n)]++;
+        for (const p of this.activePlayers()) if (!p.falling) counts[this.arena === 'muro' ? laneAt(p.x, n) : tileAt(p.x, p.z, n)]++;
         base.cracked = this.cracked;
         base.live = counts;
       }

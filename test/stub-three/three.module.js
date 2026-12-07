@@ -74,3 +74,4 @@ export class InstancedMesh extends Obj {
   constructor(g, m, n) { super(); this.geometry = g; this.material = m; this.count = n; this.instanceMatrix = { setUsage() {}, needsUpdate: false }; this.instanceColor = { needsUpdate: false }; }
   setColorAt() {} setMatrixAt() {}
 }
+export class TorusGeometry extends BufferGeometry {}

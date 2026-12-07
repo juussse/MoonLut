@@ -54,12 +54,13 @@ function setQuestions(questions, warnings) {
   $('#preview-empty').classList.toggle('hidden', questions.length > 0);
   $('#qcount').textContent = questions.length ? questions.length : '';
   $('#qtable').replaceChildren(
-    el('thead', {}, el('tr', {}, el('th', {}, '#'), el('th', {}, 'Pregunta'), el('th', {}, 'Respuestas'), el('th', {}, 'Seg'))),
+    el('thead', {}, el('tr', {}, el('th', {}, '#'), el('th', {}, 'Pregunta'), el('th', {}, 'Respuestas'), el('th', {}, 'Seg'), el('th', {}, 'Escenario'))),
     el('tbody', {}, questions.map((q, i) => el('tr', {},
       el('td', {}, i + 1),
       el('td', {}, q.text),
       el('td', {}, q.options.map((o, k) => el('div', { class: k === q.correct ? 'ok' : 'opt' }, `${TILE_STYLES[k].letter}  ${o}`))),
       el('td', {}, q.time || '—'),
+      el('td', {}, q.game === 'muro' ? 'Muro' : q.game === 'piso' ? 'Piso' : '—'),
     ))),
   );
   $('#create').disabled = !questions.length;
@@ -217,7 +218,7 @@ function renderLive(r) {
   const info = $('#qinfo');
   const full = r.qIndex >= 0 ? r.questions?.[r.qIndex] : null;
   if (full && ['question', 'reveal', 'results'].includes(r.phase)) {
-    $('#qinfo-title').textContent = `Pregunta ${r.qIndex + 1} / ${r.qTotal}`;
+    $('#qinfo-title').textContent = `Pregunta ${r.qIndex + 1} / ${r.qTotal} · ${r.arena === 'muro' ? 'Muro' : 'Piso'}`;
     const counts = r.phase === 'question' ? r.live || [] : r.reveal?.counts || [];
     const total = Math.max(1, counts.reduce((a, b) => a + b, 0));
     info.className = '';
@@ -233,7 +234,7 @@ function renderLive(r) {
     );
   } else if (r.phase === 'waiting' && r.questions?.[r.qIndex + 1]) {
     const nq = r.questions[r.qIndex + 1];
-    $('#qinfo-title').textContent = `Sigue ${r.qIndex + 2} / ${r.qTotal}`;
+    $('#qinfo-title').textContent = `Sigue ${r.qIndex + 2} / ${r.qTotal} · ${(nq.game || r.settings.game) === 'muro' ? 'Muro' : 'Piso'}`;
     info.className = '';
     info.replaceChildren(el('p', { class: 'qinfo-text' }, nq.text), el('div', { class: 'live' }, nq.options.map((o, i) => el('div', { class: i === nq.correct ? 'live-row ok' : 'empty' }, `${TILE_STYLES[i].letter}  ${o}`))));
   }

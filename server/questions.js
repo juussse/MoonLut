@@ -18,7 +18,8 @@ export function validateQuestions(input) {
     if (!text || options.length < 2 || correct < 0 || correct >= options.length) continue;
     let time = Number(q.time);
     time = Number.isFinite(time) && time > 0 ? Math.round(Math.min(MAX_QUESTION_SECONDS, Math.max(MIN_QUESTION_SECONDS, time))) : 0;
-    out.push({ text, options, correct, time, explanation: str(q.explanation, MAX_EXPLANATION_LEN) });
+    const game = q.game === 'muro' || q.game === 'piso' ? q.game : '';
+    out.push({ text, options, correct, time, explanation: str(q.explanation, MAX_EXPLANATION_LEN), game });
   }
   if (!out.length) return { questions: [], error: 'No se encontró ninguna pregunta válida.' };
   return { questions: out, error: null };
