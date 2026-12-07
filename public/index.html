@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1446">
+  <title>MoonLut · Piso que se cae</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
+</head>
+<body class="player">
+  <canvas id="game" aria-label="Plataforma del juego"></canvas>
+
+  <!-- 1. Entrar con el código -->
+  <section id="screen-join" class="overlay">
+    <div class="card join-card">
+      <div class="brand"><span class="logo" data-logo></span><span>MoonLut</span></div>
+      <p class="game-name">Piso que se cae</p>
+      <label for="code" class="label">Escribe el código de tu sala</label>
+      <input id="code" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="ABCD" aria-describedby="join-error">
+      <button id="join" class="btn btn-big btn-moon">Entrar</button>
+      <p id="join-error" class="error" role="alert"></p>
+      <p class="hint">No necesitas cuenta ni correo. Solo el código que te dieron en la llamada.</p>
+    </div>
+  </section>
+
+  <!-- 2. Personalizar personaje -->
+  <section id="screen-custom" class="overlay hidden">
+    <div id="cust-banner" class="banner hidden" role="status" aria-live="assertive"></div>
+    <div class="custom-layout">
+      <div class="preview-wrap">
+        <canvas id="preview" aria-label="Vista de tu personaje"></canvas>
+        <p class="hint small">Arrastra para girarlo</p>
+      </div>
+      <div class="card custom-panel">
+        <label for="name" class="label">Tu apodo</label>
+        <div class="row">
+          <input id="name" maxlength="12" autocomplete="off" spellcheck="false">
+          <button id="dice" class="btn btn-icon" title="Apodo al azar" aria-label="Apodo al azar">🎲</button>
+        </div>
+        <div id="tabs" class="tabs" role="tablist"></div>
+        <div id="opts" class="opts" role="tabpanel"></div>
+        <button id="ready" class="btn btn-big btn-moon">¡Listo!</button>
+        <p id="lobby-status" class="hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Durante el juego -->
+  <section id="hud" class="hidden">
+    <div id="me-chip" class="chip-me"><span id="me-name"></span><b id="me-score">0</b></div>
+    <button id="mute" class="btn btn-icon mute" aria-label="Silenciar sonidos">🔊</button>
+
+    <div id="qbar" class="qbar hidden">
+      <div class="qtop">
+        <span id="qnum" class="qnum"></span>
+        <p id="qtext"></p>
+        <button id="speak" class="btn btn-icon" aria-label="Escuchar la pregunta" title="Escuchar la pregunta">🗣️</button>
+        <div class="timer" aria-live="off">
+          <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="track"/><circle id="timer-ring" cx="22" cy="22" r="19" class="ring"/></svg>
+          <span id="timer-num"></span>
+        </div>
+      </div>
+      <div id="answers" class="answers"></div>
+      <p id="explain" class="explain hidden"></p>
+    </div>
+
+    <div id="big-msg" class="big-msg hidden" role="status" aria-live="assertive"></div>
+    <div id="scoreboard" class="panel-overlay hidden"></div>
+    <div id="podium" class="panel-overlay hidden"></div>
+
+    <div class="controls">
+      <div class="joystick" aria-label="Palanca para moverte"><div class="knob"></div></div>
+      <div class="emotes">
+        <button data-emote="0" aria-label="Saludar">👋</button>
+        <button data-emote="1" aria-label="Bailar">💃</button>
+        <button data-emote="2" aria-label="Aplaudir">👏</button>
+        <button data-emote="3" aria-label="Festejar">🎉</button>
+      </div>
+      <div class="action-btns">
+        <button data-act="push" class="btn-round push" aria-label="Empujar">Empujar</button>
+        <button data-act="jump" class="btn-round jump" aria-label="Saltar">Saltar</button>
+      </div>
+    </div>
+    <p class="tip" id="tip">Toca el piso para caminar · Joystick o flechas también funcionan</p>
+  </section>
+
+  <section id="screen-msg" class="overlay hidden">
+    <div class="card">
+      <div class="brand"><span class="logo" data-logo></span><span>MoonLut</span></div>
+      <p id="msg-text" class="msg-text"></p>
+      <a href="/" class="btn btn-big btn-moon">Volver a entrar</a>
+    </div>
+  </section>
+
+  <div id="conn" class="conn hidden">Reconectando…</div>
+
+  <script type="module" src="/js/player.js"></script>
+</body>
+</html>

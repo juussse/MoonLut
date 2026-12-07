@@ -1,0 +1,20 @@
+{
+  "name": "moonlut",
+  "version": "1.0.0",
+  "description": "MoonLut: juegos educativos en línea. Primer juego: Piso que se cae.",
+  "private": true,
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/simulacion.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "ws": "8.18.0",
+    "xlsx": "0.18.5"
+  }
+}

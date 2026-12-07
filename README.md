@@ -1,3 +1,53 @@
 # MoonLut
 
-Plataforma de juegos educativos en línea. Primer juego: **Piso que se cae** (en construcción).
+Plataforma de juegos educativos en línea para sesiones con infancias y juventudes. Funciona en el navegador del celular o la computadora, sin instalar nada y sin cuentas.
+
+## Primer juego: Piso que se cae
+
+Una plataforma 3D con losas de colores. Aparece una pregunta, cada quien camina con su personaje a la losa de la respuesta correcta y, al acabar el tiempo, las losas incorrectas se caen.
+
+- **Quien dirige** abre `/anfitrion`, sube su banco de preguntas en Excel y obtiene un código de 4 letras.
+- **Participantes** entran a la página principal y escriben solo el código.
+- Antes de empezar personalizan su personaje (piel, playera, pantalón, sombrero, cara y apodo). Cuando quien dirige pulsa "Empezar partida", tienen **10 segundos** para terminar. Si alguien llega tarde, también tiene 10 segundos antes de entrar.
+- Los personajes **chocan entre sí** y se pueden **empujar** (botón "Empujar", tecla E o Shift). Quien dirige puede apagar los empujones.
+- Controles: tocar el piso para caminar hasta ahí, joystick en pantalla, flechas/WASD, espacio para saltar, 1-4 para gestos.
+- Modos: "Todos juegan" (quien cae vuelve en la siguiente) y "Último en pie".
+
+### Banco de preguntas en Excel
+
+Descarga la plantilla desde el panel (`/plantilla-preguntas.xlsx`). Columnas:
+
+| Pregunta | A | B | C | D | Correcta | Tiempo | Explicación |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Texto (hasta 160 caracteres) | Respuesta | Respuesta | Opcional | Opcional | A, B, C o D | 5 a 60 s, opcional | Opcional |
+
+Para verdadero/falso usa solo A y B.
+
+## Cuidado de participantes
+
+- No se piden correos, fotos ni datos personales; no hay chat de texto, solo gestos.
+- Los apodos pasan por un filtro de palabras; quien dirige puede cambiar apodos, sacar a alguien y cerrar la sala.
+- Nada se guarda en el servidor: al cerrar la sala se borra todo.
+
+## Correr en tu computadora
+
+```bash
+npm install
+npm start          # http://localhost:3000  (panel: /anfitrion)
+npm test           # en otra terminal: prueba con 15 jugadores simulados
+```
+
+## Publicar en Render (plan gratuito)
+
+El archivo `render.yaml` ya trae la configuración. En Render: **New → Blueprint**, elige este repositorio y confirma. Cada cambio que se sube a `main` se publica solo.
+
+En el plan gratuito el servidor se duerme tras 15 minutos sin uso y tarda cerca de un minuto en despertar: abre el panel unos minutos antes de cada sesión.
+
+## Estructura
+
+```
+server/   servidor Node (salas, física, rondas, WebSocket)
+shared/   constantes compartidas con el navegador
+public/   páginas, estilos y código del juego (Three.js)
+test/     pruebas automáticas
+```
